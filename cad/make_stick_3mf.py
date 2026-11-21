@@ -32,8 +32,8 @@ def flange_lay(v):     # back plate (x = -12) on the bed, sleeve up
 
 def main():
     out, name, d = sys.argv[1], sys.argv[2], sys.argv[3]
-    items = [("stick", stick_lay, ["black", "yellow"], BED_X * 0.36),
-             ("flange", flange_lay, ["black"], BED_X * 0.82)]
+    items = [("stick", stick_lay, ["black", "yellow"], 115.0),
+             ("flange", flange_lay, ["black"], 262.0)]   # stick x 6..224, flange x 232..292
     res, build, cfg_objs, plate, assemble = [], [], [], [], []
     nid, ident = 1, 100
     for label, lay, colours, cx in items:

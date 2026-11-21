@@ -1,6 +1,7 @@
 // Golden Wolves - BAUER hockey-stick wall bracket (standalone), sized for ONE Bambu H2C plate.
-// The stick is a single flat piece (about 296 x 190 x 16 mm) with a realistic blade turned up at
-// the end: rounded heel, tapered blade with a rounded toe, and a tape wrap. BAUER is inlaid flush
+// The stick is a single flat piece (about 310 x 215 x 16 mm) shaped like a real stick: the shaft
+// sweeps through a curved hosel into a long blade with a smooth heel and a rounded toe, all black
+// with a yellow swoosh. BAUER is inlaid flush
 // on both faces, so it prints flat with no supports. The wall mount is a separate flange whose
 // sleeve the shaft end glues into. Two strap loops under the shaft, 80 mm apart, line up with the
 // slots in the paw sign (miami_paw_hanging.scad).
@@ -21,47 +22,65 @@ module col(n) { if (part == "all") color(rgb(n)) children(); else if (part == n)
 
 T      = 16;    // stick thickness
 SH_H   = 30;    // shaft height
-SH_L   = 212;   // shaft length out from the wall face (x = 0)
+XB     = 178;   // where the hosel starts to bend up (top edge), measured out from the wall face (x = 0)
 INSET  = 0.6;   // BAUER inlay depth on each face
-EX     = 150;   // where the sign hangs; loops at EX -/+ 40
+EX     = 140;   // where the sign hangs; loops at EX -/+ 40
 LOOPS  = [EX - 40, EX + 40];
+BX     = 100;   // centre of the BAUER lettering on the shaft
 
-// ---------- blade ----------
-// blade frame: heel corner P0, running up and out at BLADE_A; v measured from the bottom edge
-BLADE_A = 52;   BLADE_L = 150;   BLADE_H = 54;   TOE_H = 50;
-P0 = [SH_L + 4, -SH_H/2 - 4];
-D  = [cos(BLADE_A), sin(BLADE_A)];
-NRM = [-sin(BLADE_A), cos(BLADE_A)];
-function bp(u, v) = P0 + u*D + v*NRM;
-function bh(u) = BLADE_H + (TOE_H - BLADE_H)*u/BLADE_L;          // blade gets a little lower toward the toe
-TOE_TOP = 30;  TOE_BOT = 9;  HEEL_R = 6;                         // classic round toe: big top radius, small bottom radius
-module blade2d() {
-    N = 30;
-    offset(delta = 0.01) polygon(concat(      // the tiny offset cleans up repeated points where the curves join
-        [for (i = [0:8]) let(a = 180 + 90*i/8) bp(HEEL_R + HEEL_R*cos(a), HEEL_R + HEEL_R*sin(a))],           // heel corner
-        [for (i = [0:N]) let(u = HEEL_R + (BLADE_L - TOE_BOT - HEEL_R)*i/N) bp(u, 0.012*u*(BLADE_L-u)/BLADE_L)],  // bottom edge, a touch of rocker
-        [for (i = [0:8]) let(a = -90 + 90*i/8) bp(BLADE_L - TOE_BOT + TOE_BOT*cos(a), TOE_BOT + TOE_BOT*sin(a))],    // bottom toe corner
-        [for (i = [0:16]) let(a = 90*i/16) bp(BLADE_L - TOE_TOP + TOE_TOP*cos(a), TOE_H - TOE_TOP + TOE_TOP*sin(a))], // big round top of the toe
-        [for (i = [N:-1:0]) let(u = (BLADE_L - TOE_TOP)*i/N) bp(u, bh(u))]                                    // top edge back to the heel
-    ));
+// ---------- shaft, hosel and blade: one smooth outline, like a real stick ----------
+// The top (inside) edge runs straight along the shaft, bends up around a radius RI, then runs
+// straight up the blade. The bottom edge follows it at the local width: 30 mm along the shaft,
+// swelling through the heel to the blade height, with a slight belly along the blade.
+BEND_A = 70;    // how far the blade turns up from the shaft
+RI     = 42;    // inside radius of the hosel bend
+BL     = 150;   // blade length past the bend (top edge)
+BH     = 52;    // blade height at the heel
+TOE_H  = 47;    // blade height at the toe
+N = 24;
+function smooth(x) = x*x*(3 - 2*x);
+function inner_arc(t) = [XB + RI*sin(t), SH_H/2 + RI - RI*cos(t)];
+E = inner_arc(BEND_A);
+DIR = [cos(BEND_A), sin(BEND_A)];
+OUT = [sin(BEND_A), -cos(BEND_A)];                                   // from the top edge toward the bottom edge
+// the hosel widens in one smooth curve along the top edge: from the shaft width at the start of the
+// bend to the full blade height a third of the way up the blade, then a slight belly and taper to the toe
+// (measured along the bottom edge, which runs about K times farther than the top edge through the bend,
+//  so the edge keeps the same slope going from the bend into the straight blade - no kink)
+LA = RI*BEND_A*PI/180;                                               // length of the bend (top edge)
+K  = 1 + (SH_H + BH)/2/RI;
+GROW = LA*K + 0.33*BL;
+function w_at(u, b) = SH_H + (BH - SH_H)*smooth(min(1, u/GROW)) + (TOE_H - BH)*b + 3*sin(180*b);
+function w_arc(i)   = w_at(LA*K*i/N, 0);
+function w_blade(j) = w_at(LA*K + BL*j/N, j/N);
+INNER = concat([[0, SH_H/2]],
+               [for (i = [0:N]) inner_arc(BEND_A*i/N)],
+               [for (j = [1:N]) E + BL*j/N*DIR]);
+OUTER = concat([[0, -SH_H/2]],
+               [for (i = [0:N]) let(t = BEND_A*i/N) inner_arc(t) + w_arc(i)*[sin(t), -cos(t)]],
+               [for (j = [1:N]) E + BL*j/N*DIR + w_blade(j)*OUT]);
+module outline2d() { polygon(concat(INNER, [for (k = [len(OUTER) - 1 : -1 : 0]) OUTER[k]])); }
+module toe_zone()  { translate(E + BL*0.6*DIR) rotate(BEND_A) translate([0, -100]) square([200, 200]); }
+module stick2d() {                                                    // rounded toe, everything else as drawn
+    difference() { outline2d(); toe_zone(); }
+    intersection() { offset(r = 16) offset(delta = -16) outline2d(); toe_zone(); }
 }
-// hosel: the shaft sweeps smoothly into the top of the blade at the heel
-module hosel2d() { hull() { translate([SH_L - 46, -SH_H/2]) square([10, SH_H]); intersection() { blade2d(); translate(bp(0, 0)) rotate(BLADE_A) translate([-20, 0]) square([30, BLADE_H]); } } }
-module shaft2d() { translate([0, -SH_H/2]) square([SH_L - 30, SH_H]); }
-module stick2d() { offset(r = -14) offset(r = 14) { shaft2d(); hosel2d(); blade2d(); } }      // the closing makes a smooth hosel fillet
 
-// tape: black wrap over the middle of the blade, thin yellow seams between the wraps
-TAPE_U0 = 22;  TAPE_U1 = 118;  WRAP = 12;  SEAM = 1.6;
-module tape_zone() { intersection() { blade2d(); polygon([bp(TAPE_U0, -20), bp(TAPE_U1, -20), bp(TAPE_U1, 80), bp(TAPE_U0, 80)]); } }
-module seams() { intersection() { tape_zone(); for (u = [TAPE_U0 + WRAP : WRAP : TAPE_U1 - 2])
-    polygon([bp(u, -20), bp(u + SEAM, -20), bp(u + SEAM + 9, 80), bp(u + 9, 80)]); } }
+// graphic: a thin yellow swoosh along the blade, like the decal on a real blade
+module swoosh2d() {
+    pts = [for (j = [3:N-4]) let(f = j/N) E + BL*f*DIR + (BH*0.58 + 5*sin(200*f))*OUT];
+    for (k = [0 : len(pts) - 2]) hull() {
+        translate(pts[k])   circle(d = 2.4 - 0.8*k/len(pts));
+        translate(pts[k+1]) circle(d = 2.4 - 0.8*(k+1)/len(pts));
+    }
+}
 
-// colours (full thickness): black shaft and tape, yellow blade
-module yellow2d() { clean() difference() { intersection() { stick2d(); union() { blade2d(); translate([SH_L - 2, -50]) square([200, 200]); } } difference() { tape_zone(); seams(); } } }
+// colours (full thickness): black stick, yellow swoosh
+module yellow2d() { clean() intersection() { swoosh2d(); offset(delta = -3) stick2d(); } }
 module black2d()  { clean() difference() { stick2d(); yellow2d(); } }
 module clean()    { offset(delta = 0.02) offset(delta = -0.02) children(); }   // drops zero-width slivers so the solids close
 
-module bauer() { translate([SH_L/2 + 14, 0]) text("BAUER", size = 19, font = FONT_ITAL, halign = "center", valign = "center"); }
+module bauer() { translate([BX, 0]) text("BAUER", size = 19, font = FONT_ITAL, halign = "center", valign = "center"); }
 
 // loops under the shaft (one per strap): a tab with a 28 x 5 mm slot the strap wraps through
 module loop2d(x) { difference() {
@@ -74,12 +93,12 @@ module stick() {
     col("black") difference() {
         plate_y(T, -T/2) { black2d(); for (x = LOOPS) loop2d(x); }
         plate_y(INSET + 0.01, -T/2 - 0.01) bauer();
-        plate_y(INSET + 0.01, T/2 - INSET) mirror([1, 0]) translate([-(SH_L + 28), 0]) bauer();
+        plate_y(INSET + 0.01, T/2 - INSET) mirror([1, 0]) translate([-2*BX, 0]) bauer();
     }
     col("yellow") difference() { plate_y(T, -T/2) yellow2d(); }
     col("yellow") {                                     // BAUER inlays, reading correctly from each side
         plate_y(INSET, -T/2) bauer();
-        plate_y(INSET, T/2 - INSET) mirror([1, 0]) translate([-(SH_L + 28), 0]) bauer();
+        plate_y(INSET, T/2 - INSET) mirror([1, 0]) translate([-2*BX, 0]) bauer();
     }
 }
 
