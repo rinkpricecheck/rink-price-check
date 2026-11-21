@@ -1,7 +1,7 @@
-// Golden Wolves - BAUER hockey-stick wall bracket (standalone), sized for ONE Bambu H2C plate.
-// The stick is a single flat piece (about 310 x 215 x 16 mm) shaped like a real stick: the shaft
+// Golden Wolves - 14U hockey-stick wall bracket (standalone).
+// The stick is a single flat piece (about 420 x 218 x 16 mm) shaped like a real stick: the shaft
 // sweeps through a curved hosel into a long blade with a smooth heel and a rounded toe, all black
-// with a yellow swoosh. BAUER is inlaid flush
+// with a yellow swoosh. 14U is inlaid flush
 // on both faces, so it prints flat with no supports. The wall mount is a separate flange whose
 // sleeve the shaft end glues into. Two strap loops under the shaft, 80 mm apart, line up with the
 // slots in the paw sign (miami_paw_hanging.scad).
@@ -22,11 +22,11 @@ module col(n) { if (part == "all") color(rgb(n)) children(); else if (part == n)
 
 T      = 16;    // stick thickness
 SH_H   = 30;    // shaft height
-XB     = 178;   // where the hosel starts to bend up (top edge), measured out from the wall face (x = 0)
-INSET  = 0.6;   // BAUER inlay depth on each face
-EX     = 140;   // where the sign hangs; loops at EX -/+ 40
+XB     = 290;   // where the hosel starts to bend up (top edge), measured out from the wall face (x = 0)
+INSET  = 0.6;   // 14U inlay depth on each face
+EX     = 165;   // where the sign hangs; loops at EX -/+ 40
 LOOPS  = [EX - 40, EX + 40];
-BX     = 100;   // centre of the BAUER lettering on the shaft
+BX     = 150;   // centre of the 14U lettering on the shaft
 
 // ---------- shaft, hosel and blade: one smooth outline, like a real stick ----------
 // The top (inside) edge runs straight along the shaft, bends up around a radius RI, then runs
@@ -80,7 +80,7 @@ module yellow2d() { clean() intersection() { swoosh2d(); offset(delta = -3) stic
 module black2d()  { clean() difference() { stick2d(); yellow2d(); } }
 module clean()    { offset(delta = 0.02) offset(delta = -0.02) children(); }   // drops zero-width slivers so the solids close
 
-module bauer() { translate([BX, 0]) text("BAUER", size = 19, font = FONT_ITAL, halign = "center", valign = "center"); }
+module label() { translate([BX, 0]) text("14U", size = 21, font = FONT_ITAL, halign = "center", valign = "center"); }
 
 // loops under the shaft (one per strap): a tab with a 28 x 5 mm slot the strap wraps through
 module loop2d(x) { difference() {
@@ -92,13 +92,13 @@ module plate_y(t, y0 = 0) { translate([0, y0 + t, 0]) rotate([90, 0, 0]) linear_
 module stick() {
     col("black") difference() {
         plate_y(T, -T/2) { black2d(); for (x = LOOPS) loop2d(x); }
-        plate_y(INSET + 0.01, -T/2 - 0.01) bauer();
-        plate_y(INSET + 0.01, T/2 - INSET) mirror([1, 0]) translate([-2*BX, 0]) bauer();
+        plate_y(INSET + 0.01, -T/2 - 0.01) label();
+        plate_y(INSET + 0.01, T/2 - INSET) mirror([1, 0]) translate([-2*BX, 0]) label();
     }
     col("yellow") difference() { plate_y(T, -T/2) yellow2d(); }
-    col("yellow") {                                     // BAUER inlays, reading correctly from each side
-        plate_y(INSET, -T/2) bauer();
-        plate_y(INSET, T/2 - INSET) mirror([1, 0]) translate([-2*BX, 0]) bauer();
+    col("yellow") {                                     // 14U inlays, reading correctly from each side
+        plate_y(INSET, -T/2) label();
+        plate_y(INSET, T/2 - INSET) mirror([1, 0]) translate([-2*BX, 0]) label();
     }
 }
 
