@@ -7,7 +7,7 @@ Each half is laid with its cut face on the bed and its detail facing up, and
 every colour part is pre-assigned to its own filament slot.
 
 usage: make_plates.py OUT.3mf NAME colour1,colour2,... STL_DIR
-       STL_DIR holds {front,back}_{sign,stick,keys}_{colour}.stl (missing ones are skipped)
+       STL_DIR holds {front,back}_{sign,stick,flange,keys}_{colour}.stl (missing ones are skipped)
        a colour can be label@colour (e.g. miami@black): read from ..._miami.stl, its own
        part named MIAMI on the black filament
 """
@@ -36,7 +36,7 @@ def main():
     fil = list(dict.fromkeys(spec(c)[1] for c in colours))
     objects, nid = [], 1          # (plate, label, [(colour, verts, faces)], size)
     for p, half in enumerate(["front", "back"]):
-        for piece in ["sign", "stick", "keys"]:
+        for piece in ["sign", "stick", "flange", "keys"]:
             parts = []
             for c in colours:
                 f = os.path.join(d, f"{half}_{piece}_{c.split('@')[0]}.stl")

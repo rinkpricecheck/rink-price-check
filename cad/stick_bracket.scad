@@ -7,7 +7,7 @@
 // slots in the paw sign (miami_paw_hanging.scad).
 //
 // part  = "all" for a coloured preview, or black | yellow for multicolour STL export
-// piece = "all" (assembled) | "stick" | "flange"
+// piece = "all" (assembled) | "stick" | "flange" | "keys"; half = "full" | "front" | "back" (see split printing)
 //
 // Units: mm.  X = out from the wall, Z = up, Y = thickness.
 
@@ -117,5 +117,33 @@ module flange() {
     }
 }
 
-if (piece == "all" || piece == "stick")  stick();
+// ---------- split printing ----------
+// half = "full" | "front" | "back": cut down the middle of the thickness (y = 0) into two 8 mm halves.
+// Both halves print the same way - cut face on the bed, outside face up - so both sides of the stick
+// come out with the same finish. Three 2.5 mm deep sockets in each cut face (two round, one square, in
+// an uneven pattern) take the printed keys, so the halves only fit together one way and line up exactly.
+// piece = "keys" : the printed keys (3 + 2 spares).
+half = "full";
+KEY = 8;  KEY_CLR = 0.15;  KEY_DEPTH = 2.5;  KEY_H = 2*KEY_DEPTH - 0.4;
+BLADE_KEY = E + BL*0.55*DIR + BH*0.3*OUT;                           // in the blade, clear of the swoosh
+KEYS_AT = [[60, 0, 0], [245, 0, 1], [BLADE_KEY[0], BLADE_KEY[1], 0]];   // [x, z, square?]
+module key2d(sq, d) { if (sq) square(d, center = true); else circle(d = d, $fn = 48); }
+module key_sockets() {
+    for (p = KEYS_AT) translate([p[0], 0, p[1]]) rotate([90, 0, 0])
+        linear_extrude(2*KEY_DEPTH, center = true) key2d(p[2], KEY + 2*KEY_CLR);
+}
+module keys() {       // lying so the front-half print orientation stands them upright
+    shapes = [0, 0, 1, 0, 1];
+    col("black") for (i = [0 : len(shapes) - 1])
+        translate([i*14, 0, 0]) rotate([90, 0, 0]) linear_extrude(KEY_H) key2d(shapes[i], KEY);
+}
+module cut_half() {
+    if (half == "front")     intersection() { children(); translate([-1000, -100, -1000]) cube([2000, 100, 2000]); }
+    else if (half == "back") intersection() { children(); translate([-1000, 0, -1000]) cube([2000, 100, 2000]); }
+    else children();
+}
+
+if (piece == "all" || piece == "stick") cut_half() difference() { stick(); if (half != "full") key_sockets(); }
 if (piece == "all" || piece == "flange") flange();
+if (piece == "flange_print") rotate([0, 0, -90]) flange();          // turned so the plate builder stands it on its back plate
+if (piece == "keys") keys();
