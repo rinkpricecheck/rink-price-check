@@ -103,17 +103,21 @@ module stick() {
 }
 
 // ---------- wall flange ----------
-// back plate on the wall (x = -12..0) and a sleeve the shaft end slides into and is glued in
+// back plate on the wall (x = -12..0, 60 x 90 mm) and a sleeve the shaft end slides into and is glued in.
+// STICK_SCALE: if the stick gets scaled in the slicer, set this to the same factor so the socket fits the
+// scaled shaft - the flange itself stays full size.  FLANGE_HOLES = false leaves the plate solid.
+STICK_SCALE = 1;  FLANGE_HOLES = true;
 CLR = 0.25;  SLEEVE = 25;  WALLT = 4;
 module flange() {
+    st = T*STICK_SCALE;  sh = SH_H*STICK_SCALE;
     col("black") difference() {
         union() {
             translate([-12, -30, -45]) cube([12, 60, 90]);
-            translate([0, 0, 0]) hull() for (y = [-1, 1], z = [-1, 1])
-                translate([0, y*(T/2 + CLR + WALLT - 3), z*(SH_H/2 + CLR + WALLT - 3)]) rotate([0, 90, 0]) cylinder(r = 3, h = SLEEVE);
+            hull() for (y = [-1, 1], z = [-1, 1])
+                translate([0, y*(st/2 + CLR + WALLT - 3), z*(sh/2 + CLR + WALLT - 3)]) rotate([0, 90, 0]) cylinder(r = 3, h = SLEEVE);
         }
-        translate([-0.01, -(T/2 + CLR), -(SH_H/2 + CLR)]) cube([SLEEVE + 1, T + 2*CLR, SH_H + 2*CLR]);     // socket
-        for (z = [-32, 32]) translate([-13, 0, z]) rotate([0, 90, 0]) { cylinder(d = 5, h = 20); translate([0, 0, 8.5]) cylinder(d1 = 5, d2 = 10, h = 3.6); }
+        translate([-0.01, -(st/2 + CLR), -(sh/2 + CLR)]) cube([SLEEVE + 1, st + 2*CLR, sh + 2*CLR]);     // socket
+        if (FLANGE_HOLES) for (z = [-32, 32]) translate([-13, 0, z]) rotate([0, 90, 0]) { cylinder(d = 5, h = 20); translate([0, 0, 8.5]) cylinder(d1 = 5, d2 = 10, h = 3.6); }
     }
 }
 
