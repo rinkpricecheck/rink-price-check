@@ -15,13 +15,16 @@
   --display:"Saira Condensed","Arial Narrow",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --slab:#122130; --slab-ink:#e6eef5; --slab-muted:#93a4b4; --slab-line:#2b3d50; --rail:#7aa4f0; --gap:#5fd394; --hot:#ff5a6e;
+  /* motion: press character, feedback only (motion_tokens.mjs --action press --flow bound) */
+  --dur-press:140ms; --dur-quick:220ms; --ease-enter:cubic-bezier(0.237,1,0.439,1); --press-scale:0.959;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --ice:#0d1620; --board:#15212d; --ink:#e6eef5; --muted:#93a4b4; --line:#273746;
-  --red:#ff5a6e; --blue:#7aa4f0; --good:#5fd394; --good-bg:#16352a; --chip:#1e2d3b; --thumb:#1b2a38; --on-accent:#0d1620; color-scheme:dark}}
+  --red:#ff5a6e; --blue:#7aa4f0; --good:#5fd394; --good-bg:#16352a; --chip:#1e2d3b; --thumb:#1b2a38; --on-accent:#0d1620; --slab:#0a121a; --slab-line:#22303e; color-scheme:dark}}
 :root[data-theme="dark"]{
   --ice:#0d1620; --board:#15212d; --ink:#e6eef5; --muted:#93a4b4; --line:#273746;
-  --red:#ff5a6e; --blue:#7aa4f0; --good:#5fd394; --good-bg:#16352a; --chip:#1e2d3b; --thumb:#1b2a38; --on-accent:#0d1620; color-scheme:dark}
+  --red:#ff5a6e; --blue:#7aa4f0; --good:#5fd394; --good-bg:#16352a; --chip:#1e2d3b; --thumb:#1b2a38; --on-accent:#0d1620; --slab:#0a121a; --slab-line:#22303e; color-scheme:dark}
 
 body{background:var(--ice);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 .gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -77,7 +80,7 @@ h1 span{color:var(--red)}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .toolbar .searchbox{flex:1 1 220px;background:var(--board)}
 .toolbar select{background:var(--board);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
-.count{font-size:.9rem;color:var(--muted)}
+.count{font-size:.9rem;color:var(--muted);min-height:1.45em;display:inline-block}
 .count b{color:var(--ink);font-family:var(--mono)}
 .tbtn{background:var(--board);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
 .tbtn[aria-pressed="true"]{border-color:var(--red);color:var(--red)}
@@ -87,41 +90,76 @@ h1 span{color:var(--red)}
 .active button{background:var(--chip);border:0;border-radius:999px;padding:3px 10px;font-size:.8rem;cursor:pointer;color:var(--ink)}
 .active button::after{content:" ✕";color:var(--muted)}
 
-/* cards */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px}
-.grid.list{grid-template-columns:minmax(0,1fr)}
-.card{background:var(--board);border:1px solid var(--line);border-radius:10px;display:grid;grid-template-rows:auto 1fr;overflow:hidden;min-width:0;transition:border-color .15s}
+/* cards: no pictures we don't have; the comparison rail is the image */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.grid.list{grid-template-columns:minmax(0,1fr);gap:8px}
+.card{background:var(--board);border:1px solid var(--line);border-radius:10px;padding:12px 14px 14px;display:grid;gap:7px;align-content:start;min-width:0;transition:border-color var(--dur-quick) var(--ease-enter)}
 .card:hover{border-color:var(--blue)}
-.thumb{background:var(--thumb);aspect-ratio:16/9;max-width:100%;display:grid;place-items:center;position:relative;color:var(--blue)}
-.thumb svg{width:44%;height:auto;max-height:80%}
-.off{position:absolute;top:10px;left:10px;background:var(--red);color:var(--on-accent);font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:.02em;border-radius:5px;padding:1px 8px}
-.cond{position:absolute;bottom:8px;left:10px;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:2px 7px;background:var(--board);color:var(--ink);border:1px solid var(--line)}
+.ctop{min-width:0;display:flex;align-items:center;gap:6px;min-height:28px}
+.off{background:var(--red);color:var(--on-accent);font-family:var(--display);font-weight:800;font-size:1rem;letter-spacing:.02em;border-radius:4px;padding:0 7px}
+.cond{font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:2px 7px;color:var(--ink);border:1px solid var(--line)}
 .cond.c-Used{color:var(--red);border-color:var(--red)}
 .cond.c-Refurbished,.cond.c-Prostock{color:var(--blue);border-color:var(--blue)}
+.kind{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .size{font-size:.8rem;color:var(--muted)}
 .size b{color:var(--ink);font-weight:600}
-.fav{position:absolute;top:6px;right:6px;width:36px;height:36px;border-radius:50%;border:0;background:var(--board);color:var(--muted);cursor:pointer;font-size:1.1rem;line-height:1;display:grid;place-items:center}
+.fav{margin-left:auto;width:36px;height:36px;margin-right:-8px;border-radius:50%;border:0;background:none;color:var(--muted);cursor:pointer;font-size:1.15rem;line-height:1;display:grid;place-items:center;transition:color var(--dur-quick) var(--ease-enter),transform var(--dur-press) var(--ease-enter)}
+.fav:hover{color:var(--red)}
 .fav[aria-pressed="true"]{color:var(--red)}
-.body{padding:12px 14px 14px;display:grid;gap:6px;align-content:start}
-.body h3{font-family:var(--body);font-weight:600;font-size:.98rem;line-height:1.3;text-wrap:pretty}
+.card h3{overflow-wrap:anywhere;font-family:var(--body);font-weight:600;font-size:.98rem;line-height:1.3;text-wrap:pretty}
 .sub{font-size:.8rem;color:var(--muted)}
-.prices{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:2px}
-.now{font-family:var(--mono);font-weight:600;font-size:1.3rem;font-variant-numeric:tabular-nums}
+.prices{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.now{font-family:var(--mono);font-weight:600;font-size:1.45rem;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .was{font-family:var(--mono);font-size:.85rem;color:var(--muted);text-decoration:line-through}
 .save{font-size:.8rem;color:var(--good);font-weight:600}
-.badges{display:flex;flex-wrap:wrap;gap:6px}
-.best{font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:var(--good-bg);color:var(--good);border-radius:4px;padding:2px 7px}
-.alt{font-size:.8rem;color:var(--muted)}
-.alt a{color:var(--blue)}
-.go{margin-top:6px;display:block;text-align:center;text-decoration:none;background:var(--blue);color:var(--on-accent);font-weight:600;font-size:.88rem;border-radius:6px;padding:8px 10px}
-.go:hover{filter:brightness(1.08)}
-.grid.list .card{grid-template-columns:150px minmax(0,1fr);grid-template-rows:none}
-.grid.list .thumb{aspect-ratio:auto;height:100%;min-height:110px}
-.grid.list .body{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px}
-.grid.list .body > *{grid-column:1}
-.grid.list .go{grid-column:2;grid-row:1/span 5;margin:0;padding-inline:16px}
-@media (max-width:560px){.grid.list .card{grid-template-columns:96px minmax(0,1fr)}.grid.list .body{grid-template-columns:minmax(0,1fr)}.grid.list .go{grid-column:1;grid-row:auto}}
-@media (max-width:560px){.grid:not(.list){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid:not(.list) .body{padding:10px}.grid:not(.list) .body h3{font-size:.88rem}.grid:not(.list) .now{font-size:1.1rem}.grid:not(.list) .go{font-size:.8rem;padding:7px 6px}}
+/* the device: one rail per model, cheapest store at the left end, dearest at the red line */
+.cmp{display:grid;gap:4px;padding-top:2px}
+.rail{position:relative;height:16px;margin:0 12px 0 7px}
+.rail::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--line)}
+.rail::after{content:"";position:absolute;right:-9px;top:1px;bottom:1px;border-right:3px solid var(--red)}
+.mk{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--board);border:2px solid var(--muted);box-sizing:border-box}
+.mk.lo{background:var(--good);border-color:var(--good)}
+.mk.me{width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border:3px solid var(--blue);background:var(--board)}
+.mk.me.lo{background:var(--good);border-color:var(--blue)}
+.ends{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.cmpnote{margin:0;font-size:.8rem;color:var(--muted);line-height:1.4}
+.cmpnote b{color:var(--good)}
+.cmpnote b.more{color:var(--red)}
+.cmpnote a{color:var(--blue)}
+.go{margin-top:4px;display:block;text-align:center;text-decoration:none;border:1.5px solid var(--blue);color:var(--blue);font-weight:600;font-size:.88rem;border-radius:6px;padding:7px 10px;transition:background-color var(--dur-quick) var(--ease-enter),color var(--dur-quick) var(--ease-enter),transform var(--dur-press) var(--ease-enter)}
+.go:hover{background:var(--blue);color:var(--on-accent)}
+.card.best .go{background:var(--blue);color:var(--on-accent)}
+.go:active,.fav:active,.szbtn:active,.pill:active,.catbtn:active{transform:scale(var(--press-scale))}
+.grid.list .card{grid-template-columns:minmax(0,1fr) minmax(200px,260px) auto;column-gap:20px;align-items:center;padding:10px 14px}
+.grid.list .card > *{grid-column:1}
+.grid.list .card .cmp{grid-column:2;grid-row:1/span 6}
+.grid.list .card .go{grid-column:3;grid-row:1/span 6;margin:0;padding-inline:16px}
+.grid.list .ctop{min-height:0}
+@media (max-width:700px){.grid.list .card{grid-template-columns:minmax(0,1fr)}.grid.list .card .cmp,.grid.list .card .go{grid-column:1;grid-row:auto}}
+@media (max-width:560px){.grid:not(.list){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid:not(.list) .card{padding:10px}.grid:not(.list) .card h3{font-size:.88rem}.grid:not(.list) .now{font-size:1.15rem}.grid:not(.list) .go{font-size:.8rem;padding:7px 6px}.rail{margin:0 5px}}
+
+/* widest gaps: the same device at full width, a dark slab like the boards */
+.gaps{background:var(--slab);color:var(--slab-ink);border-radius:10px;padding:16px 18px 10px}
+.gaps.wait{min-height:353px}
+@media (max-width:700px){.gaps.wait{min-height:356px}}
+.gaps h2{font-size:1.35rem;text-transform:uppercase;letter-spacing:.03em}
+.gaps h2 span{color:var(--gap)}
+.gaps .lede{margin:4px 0 8px;font-size:.85rem;color:var(--slab-muted)}
+.grow{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;gap:6px 22px;align-items:center;padding:10px 0;border-top:1px solid var(--slab-line)}
+.grow .nm{font-weight:600;font-size:.92rem;line-height:1.3;color:var(--slab-ink);text-decoration:none}
+.grow .nm:hover{text-decoration:underline}
+.grow .nm small{display:block;font-weight:400;font-size:.78rem;color:var(--slab-muted)}
+.gaps .rail::before{border-color:var(--rail)}
+.gaps .rail::after{border-color:var(--hot)}
+.gaps .mk{background:var(--slab);border-color:var(--slab-ink)}
+.gaps .mk.lo{background:var(--gap);border-color:var(--gap);width:15px;height:15px;margin:-7.5px 0 0 -7.5px}
+.gaps .ends{color:var(--slab-muted)}
+.gamt{font-family:var(--mono);font-weight:600;font-size:1.4rem;color:var(--gap);font-variant-numeric:tabular-nums;text-align:right;line-height:1.1}
+.gamt small{display:block;font-size:.68rem;font-weight:500;color:var(--slab-muted);letter-spacing:.04em;text-transform:uppercase}
+@media (max-width:700px){.grow{grid-template-columns:minmax(0,1fr) auto}.grow .cmp{grid-column:1/-1;grid-row:2}.grow:nth-of-type(n+3){display:none}}
+.skip{position:absolute;left:-999px;top:8px;background:var(--board);padding:8px 12px;border-radius:6px;z-index:9}
+.skip:focus{left:16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .empty{border:2px dashed var(--line);border-radius:10px;padding:28px;color:var(--muted);text-align:center;grid-column:1/-1}
 .pager{display:flex;justify-content:center}
 .pager button{background:var(--board);border:1px solid var(--line);border-radius:6px;padding:10px 20px;cursor:pointer;font-weight:600}
@@ -129,6 +167,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
+<a class="skip" href="#grid">Skip to the deals</a>
 <header class="mast gut">
   <div class="inner">
     <div class="top">
@@ -138,7 +177,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   </div>
 </header>
 
-<div class="gut">
+<main class="gut">
   <div class="inner main">
     <aside class="side closed" id="side" aria-label="Filters">
       <nav class="fgroup" aria-label="Gear categories"><div class="fhead">Category</div><div class="cats" id="tabs"></div></nav>
@@ -169,12 +208,14 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       <button class="go only-phone" id="showResults" type="button" style="border:0;cursor:pointer;justify-content:center">Show results</button>
     </aside>
 
-    <section class="results" aria-label="Deals">
+    <section class="results" aria-labelledby="h-results"><h2 class="sr" id="h-results">Deals</h2>
       <div class="toolbar">
         <button class="tbtn only-phone" id="filtersBtn" type="button" aria-controls="side" aria-expanded="false">Filters</button>
         <input class="searchbox" id="q" type="search" placeholder="Search models, e.g. Tacks XF, HZRDUS, Covert" aria-label="Search deals">
         <select id="sort" aria-label="Sort">
-          <option value="low" selected>Lowest price</option>
+          <option value="deal" selected>Best deal</option>
+          <option value="gap">Widest store gap</option>
+          <option value="low">Lowest price</option>
           <option value="off">Biggest discount</option>
           <option value="save">Most $ saved</option>
           <option value="high">Highest price</option>
@@ -183,11 +224,12 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
         <button class="tbtn" id="viewBtn" type="button" aria-pressed="false" aria-label="Switch to list view">☰ List</button>
       </div>
       <div class="toolbar"><span class="count" id="count"></span><div class="active" id="active"></div></div>
-      <div class="grid" id="grid"></div>
+      <section class="gaps wait" id="gaps" aria-labelledby="h-gaps"><h2 id="h-gaps">Same gear, <span>different price</span></h2><p class="lede">Loading store prices…</p></section>
+      <div class="grid" id="grid" tabindex="-1"></div>
       <div class="pager"><button id="moreBtn" type="button" hidden>Show more deals</button></div>
     </section>
   </div>
-</div>
+</main>
 
 <footer class="gut"><div class="inner">Prices come from each store's clearance and sale pages and can change at any time. Sizes and colors vary by listing, so check availability and the final price on the store's site. Rink Price Check isn't affiliated with any store or brand.</div></footer>
 
@@ -199,27 +241,11 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   const OFFS=[0,20,30,40,50,60];
   const PAGE=48;
 
-  // simple line pictograms, stroke = currentColor
-  const P={
-    Skates:'<path d="M14 8h18l4 20h18c4 0 6 3 6 6v4H12z"/><path d="M8 48h56M14 42v6M56 42v6"/><path d="M20 16h10M21 22h10"/>',
-    Sticks:'<path d="M50 6 26 50"/><path d="M26 50c-2 4-6 6-12 6H6v-4c0-2 2-3 4-3h14"/><path d="M44 18l6 3"/>',
-    Gloves:'<path d="M18 58V30c0-3 2-5 5-5v-12c0-3 4-3 4 0v10-14c0-3 4-3 4 0v14-15c0-3 4-3 4 0v15-12c0-3 4-3 4 0v20l5-5c2-2 5 0 4 2l-8 14v18z"/><path d="M18 50h22"/>',
-    Helmets:'<path d="M10 40c0-16 10-28 26-28s26 10 26 24v6H44l-4-10H22l-4 12h-8z"/><path d="M30 20h14M44 42v8M22 46h22"/>',
-    Pants:'<path d="M14 10h44l4 36H44l-8-18-8 18H10z"/><path d="M14 18h44"/>',
-    "Shoulder pads":'<path d="M8 30c4-12 14-18 28-18s24 6 28 18l-8 6-6-8v24H22V28l-6 8z"/><path d="M28 12v14h16V12"/>',
-    "Elbow pads":'<path d="M24 6h20v18c0 6 6 8 6 16s-6 18-16 18-16-8-16-18 6-10 6-16z"/><circle cx="34" cy="40" r="6"/>',
-    "Shin guards":'<path d="M24 6h24v14c0 4-4 6-4 10v26H28V30c0-4-4-6-4-10z"/><path d="M28 36h16M28 44h16"/><circle cx="36" cy="16" r="5"/>',
-    Goalie:'<rect x="10" y="8" width="20" height="50" rx="4"/><rect x="42" y="8" width="20" height="50" rx="4"/><path d="M10 22h20M10 36h20M42 22h20M42 36h20"/>',
-    Bags:'<rect x="6" y="22" width="60" height="30" rx="6"/><path d="M26 22v-6c0-2 2-4 4-4h12c2 0 4 2 4 4v6M6 34h60"/>',
-    Accessories:'<ellipse cx="36" cy="28" rx="22" ry="8"/><path d="M14 28v10c0 4 10 8 22 8s22-4 22-8V28"/>'
-  };
-  const icon=c=>`<svg viewBox="0 0 72 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[c]||P.Accessories}</svg>`;
-
   const FACETS=["cond","sub","level","line","yr","brand","play","store"];
   const CONDS=["New","Used","Refurbished","Pro stock"];
   const CONDLABEL={"Pro stock":"Pro stock / pro return"};
   const SUBLABEL={Goalie:"Goalie piece",Accessories:"Accessory type",Skates:"Skate type",Sticks:"Blade finish",Helmets:"Helmet style",Pants:"Pant type"};
-  const S={cat:"All",ssz:new Set(),psz:new Set(),cond:new Set(),sub:new Set(),level:new Set(),line:new Set(),yr:new Set(),brand:new Set(),play:new Set(),store:new Set(),minOff:0,pmin:"",pmax:"",q:"",sort:"low",onSale:false,favOnly:false,list:false,shown:PAGE,open:{}};
+  const S={cat:"All",ssz:new Set(),psz:new Set(),cond:new Set(),sub:new Set(),level:new Set(),line:new Set(),yr:new Set(),brand:new Set(),play:new Set(),store:new Set(),minOff:0,pmin:"",pmax:"",q:"",sort:"deal",onSale:false,favOnly:false,list:false,shown:PAGE,open:{}};
   let deals=[],favs=new Set();
   try{favs=new Set(JSON.parse(localStorage.getItem("rinkFavs")||"[]"));}catch(e){}
   try{const v=localStorage.getItem("rinkView");if(v==="list")S.list=true;}catch(e){}
@@ -240,8 +266,12 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       let g=groups.get(d.key);if(!g){g=[];groups.set(d.key,g);}g.push(d);
     }
     for(const g of groups.values()){
-      if(g.length<2){g[0].others=[];g[0].bestAcross=false;continue;}
       g.sort((a,b)=>a.price-b.price);
+      const per=new Map();for(const x of g)if(!per.has(x.store))per.set(x.store,x);
+      const G=per.size>1?{lo:g[0].price,hi:g[g.length-1].price,stores:[...per.values()]}:null;
+      if(G&&G.hi-G.lo<0.01)G.flat=true;
+      for(const d of g){d.G=G;d.gap=G?G.hi-G.lo:0;const ch=G&&G.stores.find(x=>x.store!==d.store);d.under=ch?Math.max(0,ch.price-d.price):0;d.score=Math.max(d.saved,d.under);}
+      if(g.length<2){g[0].others=[];g[0].bestAcross=false;continue;}
       for(const d of g){
         const o=[];let otherStores=0;
         for(const x of g){if(x.store===d.store)continue;otherStores++;if(o.length<2&&!o.some(y=>y.store===x.store))o.push(x);}
@@ -380,26 +410,52 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     if(S.q)add("“"+S.q+"”",()=>{S.q="";$("#q").value="";});
   }
 
+  // the comparison rail: cheapest store at the left, dearest at the red line, this listing ringed
+  function rail(G,me){
+    const span=G.hi-G.lo||1;
+    const marks=G.stores.map(x=>`<i class="mk${x.price<=G.lo?" lo":""}${me&&x.store===me.store?" me":""}" style="left:${G.flat?50:((x.price-G.lo)/span*100).toFixed(1)}%"></i>`).join("");
+    const label=`Price at ${G.stores.length} stores: ${G.stores.map(x=>x.store+" "+money(x.price)).join(", ")}`;
+    return `<div class="rail" role="img" aria-label="${esc(label)}">${marks}</div><div class="ends" aria-hidden="true"><span>${money(G.lo)}</span><span>${G.flat?"same price":money(G.hi)}</span></div>`;
+  }
+  function cmp(d){
+    const G=d.G;if(!G)return"";
+    const n=G.stores.length,cheapest=G.stores.find(x=>x.store!==d.store);
+    let note;
+    if(G.flat)note=`Same price at ${n} stores`;
+    else if(d.price<=G.lo)note=`<b>Lowest of ${n} stores</b> · up to ${money(G.hi-d.price)} more elsewhere`;
+    else note=`<b class="more">${money(d.price-G.lo)} more</b> than at <a href="${esc(G.stores[0].url)}" target="_blank" rel="noopener">${esc(G.stores[0].store)}</a>`;
+    const alt=d.others.filter(o=>o.store!==G.stores[0].store||d.price<=G.lo).slice(0,2).map(o=>`<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.store)} ${money(o.price)}</a>`).join(" · ");
+    return `<div class="cmp">${rail(G,d)}<p class="cmpnote">${note}${alt&&d.price<=G.lo?`<br>Also at ${alt}`:""}</p></div>`;
+  }
   function card(d){
-    const el=document.createElement("article");el.className="card";
-    const others=d.others.slice(0,2).map(o=>`<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.store)} ${money(o.price)}</a>`).join(" · ");
+    const el=document.createElement("article");el.className="card"+(d.G&&!d.G.flat&&d.price<=d.G.lo?" best":"");
     el.innerHTML=`
-      <div class="thumb">${icon(d.cat)}${d.off?`<span class="off">-${d.off}%</span>`:""}${d.cond&&d.cond!=="New"?`<span class="cond c-${esc(d.cond.replace(/\W/g,""))}">${esc(d.cond)}</span>`:""}
+      <div class="ctop">${d.off?`<span class="off">-${d.off}%</span>`:""}${d.cond&&d.cond!=="New"?`<span class="cond c-${esc(d.cond.replace(/\W/g,""))}">${esc(d.cond)}</span>`:""}<span class="kind">${esc(d.cat==="Goalie"&&d.sub?d.sub:d.cat)}</span>
         <button class="fav" type="button" aria-pressed="${favs.has(d.id)}" aria-label="${favs.has(d.id)?"Remove from":"Add to"} favorites">${favs.has(d.id)?"♥":"♡"}</button></div>
-      <div class="body">
-        <h3>${esc(d.name)}</h3>
-        <div class="sub">${esc([d.brand,d.level,d.play==="Roller"?"Roller":null,d.store].filter(Boolean).join(" · "))}</div>
-        ${d.size?`<div class="size">Size: <b>${esc(d.size)}</b></div>`:""}
-        ${d.year?`<div class="size">Model year: <b>${d.approx?"~":""}${d.year}</b></div>`:""}
-        <div class="prices"><span class="now">${money(d.price)}</span>${d.was?`<span class="was">${money(d.was)}</span><span class="save">${d.cond&&d.cond!=="New"?money(d.saved)+" below retail":"Save "+money(d.saved)}</span>`:""}</div>
-        ${d.bestAcross?`<div class="badges"><span class="best">Lowest of ${(d.nOther||d.others.length)+1} stores</span></div>`:""}
-        ${others?`<div class="alt">Also at ${others}</div>`:""}
-        <a class="go" href="${esc(d.url)}" target="_blank" rel="noopener">View at ${esc(d.store)} →</a>
-      </div>`;
+      <h3>${esc(d.name)}</h3>
+      <div class="sub">${esc([d.brand,d.level,d.play==="Roller"?"Roller":null,d.store].filter(Boolean).join(" · "))}</div>
+      ${d.size?`<div class="size">Size: <b>${esc(d.size)}</b></div>`:""}
+      ${d.year?`<div class="size">Model year: <b>${d.approx?"~":""}${d.year}</b></div>`:""}
+      <div class="prices"><span class="now">${money(d.price)}</span>${d.was?`<span class="was">${money(d.was)}</span><span class="save">${d.cond&&d.cond!=="New"?money(d.saved)+" below retail":"Save "+money(d.saved)}</span>`:""}</div>
+      ${cmp(d)}
+      <a class="go" href="${esc(d.url)}" target="_blank" rel="noopener">View at ${esc(d.store)}&nbsp;→</a>`;
     el.querySelector(".fav").onclick=()=>{favs.has(d.id)?favs.delete(d.id):favs.add(d.id);saveFavs();draw();};
     return el;
   }
-
+  // the widest gaps among the gear in view: same model, different store, different price
+  function drawGaps(list){
+    const box=$("#gaps"),seen=new Set(),rows=[];
+    if(!deals.length)return;box.classList.remove("wait");
+    const pool=list.filter(d=>d.G&&!d.G.flat&&d.price<=d.G.lo).sort((a,b)=>b.gap-a.gap);
+    for(const d of pool){if(seen.has(d.key))continue;seen.add(d.key);rows.push(d);if(rows.length===5)break;}
+    box.hidden=!rows.length||S.favOnly;if(box.hidden)return;
+    const multi=new Set(list.filter(d=>d.G).map(d=>d.key)).size;
+    box.innerHTML=`<h2 id="h-gaps">Same gear, <span>different price</span></h2>
+      <p class="lede">${multi.toLocaleString()} models here are listed at more than one store. These have the widest gaps.</p>`+
+      rows.map(d=>`<div class="grow"><a class="nm" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}<small>${money(d.price)} at ${esc(d.store)}${d.cond!=="New"?" · "+esc(d.cond):""}</small></a>
+        <div class="cmp">${rail(d.G,null)}</div>
+        <div class="gamt">${money(d.gap)}<small>gap</small></div></div>`).join("");
+  }
   function drawSizes(){
     const g=$("#g-ssz"),box=$("#f-ssz");
     const on=S.cat==="Skates"||(S.cat==="Goalie"&&S.sub.has("Goalie skates"));
@@ -446,9 +502,10 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     checks("#f-brand","brand",null,8,"brands");checks("#f-play","play",["Ice","Roller"]);checks("#f-store","store");drawOffs();drawActive();
     $("#onSale").setAttribute("aria-pressed",S.onSale);$("#favOnly").setAttribute("aria-pressed",S.favOnly);
     const list=deals.filter(d=>match(d));
-    const sorts={off:(a,b)=>(b.off||0)-(a.off||0)||a.price-b.price,save:(a,b)=>b.saved-a.saved,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)};
+    const sorts={deal:(a,b)=>(a.cond==="New"?0:1)-(b.cond==="New"?0:1)||b.score-a.score||a.price-b.price,gap:(a,b)=>b.gap-a.gap||a.price-b.price,off:(a,b)=>(b.off||0)-(a.off||0)||a.price-b.price,save:(a,b)=>b.saved-a.saved,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)};
     list.sort(sorts[S.sort]);
-    $("#count").innerHTML=`<b>${list.length}</b> of ${deals.length} items · ${list.filter(d=>d.off).length} on sale`;
+    drawGaps(list);
+    $("#count").innerHTML=`<b>${list.length.toLocaleString()}</b> of ${deals.length.toLocaleString()} items · ${list.filter(d=>d.off).length.toLocaleString()} on sale`;
     const g=$("#grid");g.className="grid"+(S.list?" list":"");g.innerHTML="";
     $("#viewBtn").textContent=S.list?"▦ Grid":"☰ List";$("#viewBtn").setAttribute("aria-label",S.list?"Switch to grid view":"Switch to list view");
     if(!deals.length){g.innerHTML='<div class="empty">No deals loaded yet. The deal list fills in when this page connects to its data.</div>';$("#moreBtn").hidden=true;return;}
