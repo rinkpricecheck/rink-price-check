@@ -102,6 +102,26 @@ def is_pad(d):
         C.sub(d["name"], "Goalie", "Ice") == "Leg pads"
 
 
+def is_glove(d):
+    return d.get("cat") == "Gloves" and not re.search(r"liner|\bbags?\b|dryer|palm|deodor|spray|wash|\btie\b|lace|clip",
+                                                     d["name"], re.I)
+
+
+GLOVE_TOK = re.compile(r"^(?:y|yth|youth|jr|junior|int|intermediate|sr|senior)?\s*0?(\d{1,2})(?:\.5| 1/2)?\s*"
+                       r"(?:\"|''|in\.?|inch(?:es)?)?$", re.I)
+
+
+def fmt_glove_sizes(tokens):
+    """Player glove sizes in inches, 8" to 15": '14 Inch / Black', '09 / Navy', '14"' -> '9", 14"'."""
+    vals = set()
+    for t in tokens:
+        for part in re.split(r"\s*/\s*", t):
+            m = GLOVE_TOK.match(part.strip())
+            if m and 8 <= int(m.group(1)) <= 15:
+                vals.add(int(m.group(1)))
+    return ", ".join(f'{n}"' for n in sorted(vals))
+
+
 def fmt_pad_sizes(tokens):
     out = []
     for t in tokens:
@@ -137,7 +157,8 @@ def add_sizes(store, items):
     if not f:
         return
     http = S.Http(delay=1.5 if store == "Ice Warehouse" else 0.5)  # Ice Warehouse blocks fast requests
-    todo = ([d for d in items if is_skate(d)] + [d for d in items if is_pad(d)])[:600]
+    todo = ([d for d in items if is_skate(d)] + [d for d in items if is_pad(d)] +
+            [d for d in items if is_glove(d) and not d.get("size")])[:900]
     got = 0
     for d in todo:
         try:
@@ -145,8 +166,9 @@ def add_sizes(store, items):
         except Exception as e:
             log.debug("sizes %s: %s", d["url"], e); sz = None
         if sz:
-            d["size"] = fmt_pad_sizes(sz) if is_pad(d) else fmt_sizes(sz, C.level(d["name"])); got += 1
-    log.info("%s: sizes for %d of %d skates and goalie pads", store, got, len(todo))
+            d["size"] = fmt_pad_sizes(sz) if is_pad(d) else fmt_glove_sizes(sz) if is_glove(d) else \
+                fmt_sizes(sz, C.level(d["name"])); got += 1
+    log.info("%s: sizes for %d of %d skates, goalie pads and gloves", store, got, len(todo))
 
 
 # ---------------------------------------------------------------- classify fresh items
@@ -168,7 +190,9 @@ def finish(d):
         m = re.search(r"(\d{2}(?:\.\d)?)\s*(?:\"|''|in\b|\+)", out["size"] + " " + clean)
         if m and float(m.group(1)) >= 32:
             out["level"] = "Senior"
-    if out["store"] != USED_STORE and out["size"] and is_skate(out):
+    if out["store"] != USED_STORE and out["size"] and is_glove(out):
+        out["size"] = fmt_glove_sizes(re.split(r",\s*", out["size"]))
+    elif out["store"] != USED_STORE and out["size"] and is_skate(out):
         s = fmt_sizes(re.split(r",\s*", out["size"]), lvl)
         if s:
             out["size"] = s
@@ -245,11 +269,11 @@ def main():
     # a skate whose size lookup failed this time keeps the sizes from the last run
     old_size = {}
     for d in load_prev(os.path.join(os.path.dirname(__file__), "..", "seed")) + prev:  # newer runs override starter data
-        if d.get("size") and (is_skate(d) or is_pad(d)):
+        if d.get("size") and (is_skate(d) or is_pad(d) or is_glove(d)):
             old_size[d["url"]] = d["size"]
     for items in fresh.values():
         for d in items:
-            if not d.get("size") and d["url"] in old_size and (is_skate(d) or is_pad(d)):
+            if not d.get("size") and d["url"] in old_size and (is_skate(d) or is_pad(d) or is_glove(d)):
                 d["size"] = old_size[d["url"]]
     for n in list(fresh):
         if n == USED_STORE:
