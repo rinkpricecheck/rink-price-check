@@ -271,6 +271,9 @@ def iw_sizes(http, url):
                 if re.fullmatch(r"(Y\s*)?\d{1,2}(\.\d)?", part):
                     out.append(part.replace(" ", ""))
                     break
+                if re.fullmatch(r"\d{1,2}\s*(\"|in\.?|inch(es)?)", part, re.I):  # glove sizes
+                    out.append(part)
+                    break
     return out
 
 
