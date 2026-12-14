@@ -15,6 +15,9 @@ import stores as S
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("run")
 FILES = ("deals.json", "used-pias.json")
+HISTORY = "history.json"
+HIST_DAYS = 120          # price history kept per listing
+PREV_ASOF = {}           # store -> when its prices were last fetched, from the previous run
 USED_STORE = "Play It Again Sports"
 CA_PROV = {"AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"}
 
@@ -43,6 +46,8 @@ def load_prev(src):
             log.warning("previous %s not loaded from %s: %s", f, src, e)
     items = []
     for p in packs:
+        for st, t in (p.get("A") or {}).items():
+            PREV_ASOF.setdefault(st, t)
         for r in p["r"]:
             s = r[5]; suf = r[8]
             items.append(dict(name=r[0], brand=p["B"][r[1]], cat=p["C"][r[2]], level=p["L"][r[3]],
@@ -51,6 +56,36 @@ def load_prev(src):
                               size=r[10], line=p["M"][r[11]], sub=p["U"][r[12]], id=r[13], _done=True,
                               year=r[14] if len(r) > 14 else ""))
     return items
+
+
+def load_json(src, name):
+    import requests
+    try:
+        if src.startswith("http"):
+            r = requests.get(src.rstrip("/") + "/" + name, timeout=60)
+            r.raise_for_status(); return r.json()
+        return json.load(open(os.path.join(src, name)))
+    except Exception as e:
+        log.warning("previous %s not loaded from %s: %s", name, src, e)
+        return None
+
+
+def update_history(prev, items, day):
+    """Price history for new gear: {id: [[day, price], ...]}, a point only when the price changes."""
+    old = (prev or {}).get("h", {})
+    out = {}
+    for d in items:
+        if d.get("cond") != "New":
+            continue
+        pts = [p for p in old.get(d["id"], []) if p[0] >= day - HIST_DAYS] or old.get(d["id"], [])[-1:]
+        price = round(d["price"], 2)
+        if not pts or abs(pts[-1][1] - price) >= 0.01:
+            if pts and pts[-1][0] == day:
+                pts[-1] = [day, price]
+            else:
+                pts.append([day, price])
+        out[d["id"]] = pts
+    return {"t": day, "h": out}
 
 
 # ---------------------------------------------------------------- skate sizes
@@ -141,7 +176,7 @@ def finish(d):
 
 
 # ---------------------------------------------------------------- pack (same format the page reads)
-def pack(items, stamp):
+def pack(items, stamp, asof=None):
     keys = "SBCLKMU"
     dicts = {k: [] for k in keys}; idx = {k: {} for k in keys}; P = []
 
@@ -165,6 +200,8 @@ def pack(items, stamp):
                      ix("K", d["cond"]), d.get("size", ""), ix("M", d.get("line", "")), ix("U", d.get("sub", "")),
                      d["id"], d.get("year", "")])
     out = {"u": stamp}; out.update(dicts); out["P"] = P; out["r"] = rows
+    if asof:
+        out["A"] = {s: asof[s] for s in dicts["S"] if s in asof}
     return out
 
 
@@ -237,14 +274,27 @@ def main():
         for d in items:
             d.pop("_done", None); out.append(d)
     Yr.assign(out)
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.datetime.now(datetime.timezone.utc)
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    # when each store's prices were last fetched; carried-over stores keep their old date
+    seed_pack = load_json(os.path.join(os.path.dirname(__file__), "..", "seed"), FILES[0]) or {}
+    asof = {}
+    for n in set(d["store"] for d in out):
+        asof[n] = stamp if n in fresh else PREV_ASOF.get(n) or seed_pack.get("u") or stamp
     os.makedirs(a.out, exist_ok=True)
     main_items = [d for d in out if d["store"] != USED_STORE]
     used = [d for d in out if d["store"] == USED_STORE]
     for f, items in zip(FILES, (main_items, used)):
-        s = json.dumps(pack(items, stamp), separators=(",", ":"), ensure_ascii=False)
+        s = json.dumps(pack(items, stamp, asof), separators=(",", ":"), ensure_ascii=False)
         open(os.path.join(a.out, f), "w", encoding="utf-8").write(s)
         log.info("wrote %s: %d items, %d KB", f, len(items), len(s) // 1024)
+    hist = update_history(load_json(a.prev, HISTORY) if a.prev.startswith("http") else None,
+                          main_items, int(now.timestamp() // 86400))
+    s = json.dumps(hist, separators=(",", ":"))
+    open(os.path.join(a.out, HISTORY), "w").write(s)
+    log.info("wrote %s: %d listings, %d KB", HISTORY, len(hist["h"]), len(s) // 1024)
+    for n in status:
+        status[n]["asOf"] = asof.get(n, "")
     json.dump({"updatedAt": stamp, "stores": status}, open(os.path.join(a.out, "status.json"), "w"), indent=1)
     for n, s in sorted(status.items()):
         log.info("%-22s %s", n, s)
