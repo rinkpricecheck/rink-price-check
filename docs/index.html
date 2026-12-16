@@ -196,7 +196,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       <div class="fgroup" id="g-sub"><div class="fhead" id="h-sub">Piece</div><div class="checks" id="f-sub"></div></div>
       <div class="fgroup"><div class="fhead">Size class</div><div class="checks" id="f-level"></div></div>
       <div class="fgroup" id="g-ssz" hidden><div class="fhead">Skate size</div><div class="szgrid" id="f-ssz"></div><p class="sznote" id="n-ssz"></p></div>
-      <div class="fgroup" id="g-gsz" hidden><div class="fhead">Glove size</div><div class="szgrid" id="f-gsz"></div><p class="sznote" id="n-gsz"></p></div>
+      <div class="fgroup" id="g-gsz" hidden><div class="fhead" id="h-gsz">Glove size</div><div class="szgrid" id="f-gsz"></div><p class="sznote" id="n-gsz"></p></div>
       <div class="fgroup" id="g-psz" hidden><div class="fhead">Goalie pad size</div><div class="szgrid" id="f-psz"></div><p class="sznote" id="n-psz"></p></div>
       <div class="fgroup"><div class="fhead">Brand</div><div class="checks" id="f-brand"></div></div>
       <div class="fgroup" id="g-line"><div class="fhead">Model line</div><div class="checks" id="f-line"></div></div>
@@ -325,19 +325,21 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       const L=PAD_LETTERS[s.toUpperCase().replace(/[^A-Z]/g,"")];if(L)out.add(L);}
     return out.size?[...out]:null;
   }
-  // player glove sizes in inches: 14", '14 Inch / Black', '09 / Navy', or the name ("Gloves Black 10"", "15IN GLVS")
+  // gear sized in inches (player gloves, shin guards): 14", '14 Inch / Black', '09 / Navy', '15.', or the name ("Black 10"", "15IN GLVS")
+  const INCH={"Gloves":{lo:8,hi:15,label:"Glove size",chip:"Glove",note:'Roughly: youth 8\u201310", junior 10\u201311", intermediate 12\u201313", senior 13\u201315".'},
+    "Shin guards":{lo:7,hi:18,label:"Shin guard size",chip:"Shin",note:'Measured from the middle of the kneecap to the top of the skate boot. Roughly: youth 7\u201310", junior 10\u201312", intermediate 12\u201314", senior 14\u201318". Half sizes count under the whole inch.'}};
   function gloveSizes(d){
-    if(d.cat!=="Gloves")return null;
+    const R=INCH[d.cat];if(!R)return null;
     const out=new Set(),raw=(d.size||"").split(/\s*\u00b7\s*/)[0];
     for(const t of raw?raw.split(/,\s*/):[])for(const part of t.split(/\s*\/\s*/)){
-      const m=/^(?:y|yth|youth|jr|junior|int|intermediate|sr|senior)?\s*0?(\d{1,2})(?:\.5)?\s*(?:"|''|in\.?|inch(?:es)?)?$/i.exec(part.trim());
-      if(m){const n=+m[1];if(n>=8&&n<=15)out.add(n+'"');}
+      const m=/^(?:y|yth|youth|jr|junior|int|intermediate|sr|senior)?\s*0?(\d{1,2})(?:\.5)?\.?\s*(?:"|''|in\.?|inch(?:es)?)?$/i.exec(part.trim());
+      if(m){const n=+m[1];if(n>=R.lo&&n<=R.hi)out.add(n+'"');}
     }
     if(!out.size){const m=/(?:^|[\s(])0?(\d{1,2})(?:\.5| 1\/2)?\s*(?:"|''|-?inch\b|in\b)/i.exec(d.name);
-      if(m){const n=+m[1];if(n>=8&&n<=15)out.add(n+'"');}}
+      if(m){const n=+m[1];if(n>=R.lo&&n<=R.hi)out.add(n+'"');}}
     return out.size?[...out]:null;
   }
-  const GSZ_ORDER=[8,9,10,11,12,13,14,15].map(n=>n+'"');
+
   const PSZ_ORDER=[];for(let n=20;n<=38;n++)PSZ_ORDER.push(n+'"');PSZ_ORDER.push("XS","S","M","L","XL","XXL");
   const SZ_ORDER=[];for(let n=6;n<=13.5;n+=.5)SZ_ORDER.push("Y"+n);for(let n=1;n<=15;n+=.5)SZ_ORDER.push(String(n));
   function unpack(p){
@@ -427,7 +429,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     FACETS.forEach(f=>S[f].forEach(v=>add(CONDLABEL[v]||v,()=>S[f].delete(v))));
     S.ssz.forEach(v=>add("Size "+v,()=>S.ssz.delete(v)));
     S.psz.forEach(v=>add("Pad "+v,()=>S.psz.delete(v)));
-    S.gsz.forEach(v=>add("Glove "+v,()=>S.gsz.delete(v)));
+    S.gsz.forEach(v=>add((INCH[S.cat]||{chip:"Size"}).chip+" "+v,()=>S.gsz.delete(v)));
     if(S.minOff)add(S.minOff+"%+ off",()=>S.minOff=0);
     if(S.pmin||S.pmax)add("$"+(S.pmin||"0")+"–"+(S.pmax||"any"),()=>{S.pmin=S.pmax="";$("#pmin").value=$("#pmax").value="";});
     if(S.onSale)add("On sale",()=>{S.onSale=false;});
@@ -501,18 +503,19 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     $("#n-ssz").textContent=withSize.toLocaleString()+" of "+total.toLocaleString()+" listings show a size. For new skates, that's the sizes the store had in stock at the last update.";
   }
   function drawGloveSizes(){
-    const g=$("#g-gsz"),box=$("#f-gsz"),on=S.cat==="Gloves";
-    g.hidden=!on;if(!on){if(S.gsz.size)S.gsz.clear();return;}
+    const g=$("#g-gsz"),box=$("#f-gsz"),R=INCH[S.cat];
+    g.hidden=!R;if(!R){if(S.gsz.size)S.gsz.clear();return;}
+    $("#h-gsz").textContent=R.label;
     const cnt={};let withSize=0,total=0;
-    for(const d of deals){if(d.cat!=="Gloves"||!match(d,"gsz"))continue;total++;if(d.gsz){withSize++;for(const x of d.gsz)cnt[x]=(cnt[x]||0)+1;}}
+    for(const d of deals){if(d.cat!==S.cat||!match(d,"gsz"))continue;total++;if(d.gsz){withSize++;for(const x of d.gsz)cnt[x]=(cnt[x]||0)+1;}}
     box.innerHTML="";
-    for(const v of GSZ_ORDER){
+    for(let n=R.lo;n<=R.hi;n++){const v=n+'"';
       const b=document.createElement("button");b.type="button";b.className="szbtn";b.textContent=v;
       b.setAttribute("aria-pressed",S.gsz.has(v));b.title=(cnt[v]||0)+" listings";b.disabled=!cnt[v]&&!S.gsz.has(v);
       b.onclick=()=>{S.gsz.has(v)?S.gsz.delete(v):S.gsz.add(v);S.shown=PAGE;draw();};
       box.appendChild(b);
     }
-    $("#n-gsz").textContent=withSize.toLocaleString()+" of "+total.toLocaleString()+" gloves show a size. Roughly: youth 8\u201310\", junior 10\u201311\", intermediate 12\u201313\", senior 13\u201315\".";
+    $("#n-gsz").textContent=withSize.toLocaleString()+" of "+total.toLocaleString()+" "+S.cat.toLowerCase()+" show a size. "+R.note;
   }
   function drawPadSizes(){
     const g=$("#g-psz"),box=$("#f-psz");
