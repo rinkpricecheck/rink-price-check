@@ -20,10 +20,12 @@ class Http:
         self.fails = 0
 
     def get(self, url, as_json=False, tries=3):
+        code = None
         for i in range(tries):
             time.sleep(self.delay + random.random() * self.delay)
             try:
                 r = self.s.get(url, timeout=40)
+                code = r.status_code
                 if r.status_code == 200:
                     return r.json() if as_json else r.text
                 if r.status_code in (403, 429, 503):
@@ -31,10 +33,11 @@ class Http:
                 if r.status_code == 404:
                     return None
             except Exception as e:  # network blip
+                code = type(e).__name__
                 log.debug("get %s: %s", url, e)
                 time.sleep(3 * (i + 1))
         self.fails += 1
-        log.warning("failed: %s", url)
+        log.warning("failed (%s): %s", code, url)
         return None
 
 
@@ -279,10 +282,13 @@ def iw_sizes(http, url):
 
 # ---------------------------------------------------------------- Shopify
 def shopify(store, base, keep_types=None, drop_types=(), prefix=""):
-    http, out = Http(delay=0.8), []
+    http, out, seen = Http(delay=0.8), [], set()
     for page in range(1, 120):
         j = http.get(f"{base}{prefix}/products.json?limit=250&page={page}", as_json=True)
-        ps = (j or {}).get("products") or []
+        ps = [p for p in (j or {}).get("products") or [] if p.get("id") not in seen]
+        if not ps:  # pages can hold fewer than 250 (hidden products), so only an empty page ends the list
+            break
+        seen.update(p.get("id") for p in ps)
         for p in ps:
             t = p.get("product_type") or ""
             if t in drop_types or (keep_types is not None and t not in keep_types):
@@ -313,8 +319,7 @@ def shopify(store, base, keep_types=None, drop_types=(), prefix=""):
             if t.lower().startswith("goalie") and "goalie" not in name.lower():
                 rec["cat"] = "Goalie"
             out.append(rec)
-        if len(ps) < 250:
-            break
+    log.info("%s: %d products on %d pages", store, len(seen), page)
     return out
 
 
