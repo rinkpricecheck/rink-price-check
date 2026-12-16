@@ -102,22 +102,27 @@ def is_pad(d):
         C.sub(d["name"], "Goalie", "Ice") == "Leg pads"
 
 
+INCH_RANGE = {"Gloves": (8, 15), "Shin guards": (7, 18)}  # gear sized in inches
+
+
 def is_glove(d):
-    return d.get("cat") == "Gloves" and not re.search(r"liner|\bbags?\b|dryer|palm|deodor|spray|wash|\btie\b|lace|clip",
-                                                     d["name"], re.I)
+    """Player gloves and shin guards: both sized in inches."""
+    return d.get("cat") in INCH_RANGE and not re.search(
+        r"liner|\bbags?\b|dryer|palm|deodor|spray|wash|\btie\b|lace|clip|strap|tape|sleeve|sock|cover|velcro", d["name"], re.I)
 
 
-GLOVE_TOK = re.compile(r"^(?:y|yth|youth|jr|junior|int|intermediate|sr|senior)?\s*0?(\d{1,2})(?:\.5| 1/2)?\s*"
+GLOVE_TOK = re.compile(r"^(?:y|yth|youth|jr|junior|int|intermediate|sr|senior)?\s*0?(\d{1,2})(?:\.5| 1/2)?\.?\s*"
                        r"(?:\"|''|in\.?|inch(?:es)?)?$", re.I)
 
 
-def fmt_glove_sizes(tokens):
-    """Player glove sizes in inches, 8" to 15": '14 Inch / Black', '09 / Navy', '14"' -> '9", 14"'."""
+def fmt_glove_sizes(tokens, cat="Gloves"):
+    """Sizes in inches (gloves 8-15", shin guards 7-18"): '14 Inch / Black', '09 / Navy', '14"' -> '9", 14"'."""
+    lo, hi = INCH_RANGE.get(cat, (8, 15))
     vals = set()
     for t in tokens:
         for part in re.split(r"\s*/\s*", t):
             m = GLOVE_TOK.match(part.strip())
-            if m and 8 <= int(m.group(1)) <= 15:
+            if m and lo <= int(m.group(1)) <= hi:
                 vals.add(int(m.group(1)))
     return ", ".join(f'{n}"' for n in sorted(vals))
 
@@ -166,9 +171,9 @@ def add_sizes(store, items):
         except Exception as e:
             log.debug("sizes %s: %s", d["url"], e); sz = None
         if sz:
-            d["size"] = fmt_pad_sizes(sz) if is_pad(d) else fmt_glove_sizes(sz) if is_glove(d) else \
+            d["size"] = fmt_pad_sizes(sz) if is_pad(d) else fmt_glove_sizes(sz, d.get("cat")) if is_glove(d) else \
                 fmt_sizes(sz, C.level(d["name"])); got += 1
-    log.info("%s: sizes for %d of %d skates, goalie pads and gloves", store, got, len(todo))
+    log.info("%s: sizes for %d of %d skates, goalie pads, gloves and shin guards", store, got, len(todo))
 
 
 # ---------------------------------------------------------------- classify fresh items
@@ -191,7 +196,7 @@ def finish(d):
         if m and float(m.group(1)) >= 32:
             out["level"] = "Senior"
     if out["store"] != USED_STORE and out["size"] and is_glove(out):
-        out["size"] = fmt_glove_sizes(re.split(r",\s*", out["size"]))
+        out["size"] = fmt_glove_sizes(re.split(r",\s*", out["size"]), out["cat"])
     elif out["store"] != USED_STORE and out["size"] and is_skate(out):
         s = fmt_sizes(re.split(r",\s*", out["size"]), lvl)
         if s:
