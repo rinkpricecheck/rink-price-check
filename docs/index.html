@@ -196,6 +196,9 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       <div class="fgroup" id="g-sub"><div class="fhead" id="h-sub">Piece</div><div class="checks" id="f-sub"></div></div>
       <div class="fgroup"><div class="fhead">Size class</div><div class="checks" id="f-level"></div></div>
       <div class="fgroup" id="g-ssz" hidden><div class="fhead">Skate size</div><div class="szgrid" id="f-ssz"></div><p class="sznote" id="n-ssz"></p></div>
+      <div class="fgroup" id="g-hand" hidden><div class="fhead">Hand</div><div class="pills" id="f-hand"></div></div>
+      <div class="fgroup" id="g-flex" hidden><div class="fhead">Flex</div><div class="szgrid" id="f-flex"></div></div>
+      <div class="fgroup" id="g-curve" hidden><div class="fhead">Curve</div><div class="szgrid" id="f-curve"></div><button class="more" type="button" id="m-curve" hidden>Show all curves</button><p class="sznote" id="n-stick"></p></div>
       <div class="fgroup" id="g-gsz" hidden><div class="fhead" id="h-gsz">Glove size</div><div class="szgrid" id="f-gsz"></div><p class="sznote" id="n-gsz"></p></div>
       <div class="fgroup" id="g-psz" hidden><div class="fhead">Goalie pad size</div><div class="szgrid" id="f-psz"></div><p class="sznote" id="n-psz"></p></div>
       <div class="fgroup"><div class="fhead">Brand</div><div class="checks" id="f-brand"></div></div>
@@ -250,7 +253,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   const CONDS=["New","Used","Refurbished","Pro stock"];
   const CONDLABEL={"Pro stock":"Pro stock / pro return"};
   const SUBLABEL={Goalie:"Goalie piece",Accessories:"Accessory type",Skates:"Skate type",Sticks:"Blade finish",Helmets:"Helmet style",Pants:"Pant type"};
-  const S={cat:"All",ssz:new Set(),psz:new Set(),gsz:new Set(),cond:new Set(),sub:new Set(),level:new Set(),line:new Set(),yr:new Set(),brand:new Set(),play:new Set(),store:new Set(),minOff:0,pmin:"",pmax:"",q:"",sort:"deal",onSale:false,favOnly:false,dropOnly:false,list:false,shown:PAGE,open:{}};
+  const S={cat:"All",ssz:new Set(),psz:new Set(),gsz:new Set(),hand:new Set(),flex:new Set(),curve:new Set(),cond:new Set(),sub:new Set(),level:new Set(),line:new Set(),yr:new Set(),brand:new Set(),play:new Set(),store:new Set(),minOff:0,pmin:"",pmax:"",q:"",sort:"deal",onSale:false,favOnly:false,dropOnly:false,list:false,shown:PAGE,open:{}};
   let deals=[],favs=new Set();
   // stores whose prices weren't refreshed with the rest (blocked or not scraped): store -> date string
   const STALE={};let HIST=null;
@@ -342,6 +345,31 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
 
   const PSZ_ORDER=[];for(let n=20;n<=38;n++)PSZ_ORDER.push(n+'"');PSZ_ORDER.push("XS","S","M","L","XL","XXL");
   const SZ_ORDER=[];for(let n=6;n<=13.5;n+=.5)SZ_ORDER.push("Y"+n);for(let n=1;n<=15;n+=.5)SZ_ORDER.push(String(n));
+  // player sticks: hand, flex and curve, per variant where the store lists variants ("Left / P92 / 85", "Right · 90 flex")
+  function stickSpec(t){
+    const o={},parts=t.split(/\s*[\/\u00b7]\s*|\s+-\s+/).map(x=>x.trim());
+    if(/\b(left|lft|lh)\b/i.test(t)||parts.some(x=>/^L$/i.test(x)))o.h="Left";
+    else if(/\b(right|rgt|rh)\b/i.test(t)||parts.some(x=>/^R$/i.test(x)))o.h="Right";
+    let m=/\b(\d{2,3})\s*-?\s*(?:flex|flx)\b/i.exec(t)||/\bflex\s*(\d{2,3})\b/i.exec(t);
+    if(!m){const p=parts.find(x=>/^\d{2,3}$/.test(x)&&+x>=20&&+x<=130);if(p)m=[p,p];}
+    if(m&&+m[1]>=20&&+m[1]<=130&&(+m[1]>=30||+m[1]%5===0))o.f=String(+m[1]);
+    const c=/\b(PP\d{2}|PM\d{1,2}|P\d{1,2}[A-Z]{0,2}|W\d{2}|TC\d(?:\.\d)?)\b/i.exec(t);
+    if(c)o.c=c[1].toUpperCase();
+    return o;
+  }
+  function stickSpecs(d){
+    if(d.cat!=="Sticks")return null;
+    const base=stickSpec(d.name);
+    const raw=d.store==="Play It Again Sports"?"":(d.size||"");
+    const combos=(raw?raw.split(/,\s*/):[""]).map(v=>{const s=v?stickSpec(v):{};return{h:s.h||base.h,f:s.f||base.f,c:s.c||base.c};}).filter(x=>x.h||x.f||x.c);
+    return combos.length?combos:null;
+  }
+  // does one of the listing's variants fit the chosen hand, flex and curve (ignoring the dimension being counted)
+  const STK=[["hand","h"],["flex","f"],["curve","c"]];
+  function stickFits(d,skip){
+    const act=STK.filter(([k])=>S[k].size&&!skip.includes(k));if(!act.length)return true;
+    return !!(d.st&&d.st.some(x=>act.every(([k,f])=>S[k].has(x[f]))));
+  }
   function unpack(p){
     const out=[];
     for(const [st,t] of Object.entries(p.A||{})){if(Date.parse(p.u)-Date.parse(t)>36*3600e3)STALE[st]=shortDate(t);else delete STALE[st];}
@@ -350,7 +378,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       const d={name:r[0],brand:p.B[r[1]],cat:p.C[r[2]],level:p.L[r[3]],play:r[4]?"Roller":"Ice",store:s,price:r[6],url:/^https?:/.test(suf)?suf:p.P[r[5]]+suf,cond:p.K[r[9]],line:p.M[r[11]],sub:p.U[r[12]],id:r[13]};
       if(r[14]){d.year=parseInt(r[14]);d.approx=r[14].endsWith("~");d.yr=d.year>=2023?String(d.year):"2022 and older";}
       if(r[10])d.size=r[10];
-      d.ssz=skSizes(d);d.psz=padSizes(d);d.gsz=gloveSizes(d);
+      d.ssz=skSizes(d);d.psz=padSizes(d);d.gsz=gloveSizes(d);d.st=stickSpecs(d);
       if(r[7]&&r[7]>r[6]){d.was=r[7];d.off=Math.round((1-r[6]/r[7])*100);}
       if(/^https:\/\//.test(d.url)&&d.price>0)out.push(d);
     }
@@ -365,6 +393,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     if(!sk.includes("ssz")&&S.ssz.size&&!(d.ssz&&d.ssz.some(x=>S.ssz.has(x))))return false;
     if(!sk.includes("psz")&&S.psz.size&&!(d.psz&&d.psz.some(x=>S.psz.has(x))))return false;
     if(!sk.includes("gsz")&&S.gsz.size&&!(d.gsz&&d.gsz.some(x=>S.gsz.has(x))))return false;
+    if(!stickFits(d,sk))return false;
     if(S.minOff&&(d.off||0)<S.minOff)return false;
     if(S.onSale&&!d.off)return false;
     if(S.favOnly&&!favs.has(d.id))return false;
@@ -385,7 +414,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       const b=document.createElement("button");
       b.className="catbtn"+(n?"":" zero");b.type="button";b.setAttribute("aria-pressed",S.cat===c?"true":"false");
       b.innerHTML=`<span>${esc(c==="All"?"All gear":c)}</span><span class="n">${n}</span>`;
-      b.onclick=()=>{if(S.cat!==c){S.sub.clear();S.line.clear();S.ssz.clear();S.psz.clear();S.gsz.clear();}S.cat=c;S.shown=PAGE;draw();};
+      b.onclick=()=>{if(S.cat!==c){S.sub.clear();S.line.clear();S.ssz.clear();S.psz.clear();S.gsz.clear();S.hand.clear();S.flex.clear();S.curve.clear();}S.cat=c;S.shown=PAGE;draw();};
       t.appendChild(b);
     });
   }
@@ -429,6 +458,9 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     FACETS.forEach(f=>S[f].forEach(v=>add(CONDLABEL[v]||v,()=>S[f].delete(v))));
     S.ssz.forEach(v=>add("Size "+v,()=>S.ssz.delete(v)));
     S.psz.forEach(v=>add("Pad "+v,()=>S.psz.delete(v)));
+    S.hand.forEach(v=>add(v+" hand",()=>S.hand.delete(v)));
+    S.flex.forEach(v=>add(v+" flex",()=>S.flex.delete(v)));
+    S.curve.forEach(v=>add("Curve "+v,()=>S.curve.delete(v)));
     S.gsz.forEach(v=>add((INCH[S.cat]||{chip:"Size"}).chip+" "+v,()=>S.gsz.delete(v)));
     if(S.minOff)add(S.minOff+"%+ off",()=>S.minOff=0);
     if(S.pmin||S.pmax)add("$"+(S.pmin||"0")+"–"+(S.pmax||"any"),()=>{S.pmin=S.pmax="";$("#pmin").value=$("#pmax").value="";});
@@ -462,7 +494,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
         <button class="fav" type="button" aria-pressed="${favs.has(d.id)}" aria-label="${favs.has(d.id)?"Remove from":"Add to"} favorites">${favs.has(d.id)?"♥":"♡"}</button></div>
       <h3>${esc(d.name)}</h3>
       <div class="sub">${esc([d.brand,d.level,d.play==="Roller"?"Roller":null,d.store].filter(Boolean).join(" · "))}</div>
-      ${d.size?`<div class="size">Size: <b>${esc(d.size)}</b></div>`:""}
+      ${d.st?`<div class="size">${esc(stickSummary(d.st))}</div>`:d.size?`<div class="size">Size: <b>${esc(d.size)}</b></div>`:""}
       ${d.year?`<div class="size">Model year: <b>${d.approx?"~":""}${d.year}</b></div>`:""}
       <div class="prices"><span class="now">${money(d.price)}</span>${d.was?`<span class="was">${money(d.was)}</span><span class="save">${d.cond&&d.cond!=="New"?money(d.saved)+" below retail":"Save "+money(d.saved)}</span>`:""}</div>
       ${d.drop?`<div class="hist">↓ Down ${money(d.drop)} from a week ago</div>`:d.low30?`<div class="hist">Lowest price in 30 days</div>`:""}
@@ -501,6 +533,33 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       box.appendChild(b);
     }
     $("#n-ssz").textContent=withSize.toLocaleString()+" of "+total.toLocaleString()+" listings show a size. For new skates, that's the sizes the store had in stock at the last update.";
+  }
+  function stickSummary(st){
+    const u=f=>[...new Set(st.map(x=>x[f]).filter(Boolean))];
+    const h=u("h"),fl=u("f").map(Number).sort((a,b)=>a-b),c=u("c");
+    return [h.join(" or "),fl.length?(fl.length>1?fl[0]+"\u2013"+fl[fl.length-1]:fl[0])+" flex":"",c.slice(0,4).join(", ")+(c.length>4?" +"+(c.length-4):"")].filter(Boolean).join(" \u00b7 ");
+  }
+  let curveAll=false;
+  function drawStick(){
+    const on=S.cat==="Sticks";
+    for(const k of ["hand","flex","curve"])$("#g-"+k).hidden=!on;
+    if(!on)return;
+    const list=deals.filter(d=>d.cat==="Sticks");
+    for(const [k,f] of STK){
+      const cnt={};
+      for(const d of list){if(!d.st||!match(d,k))continue;const seen=new Set();
+        for(const x of d.st){if(!x[f]||seen.has(x[f]))continue;if(STK.every(([k2,f2])=>k2===k||!S[k2].size||S[k2].has(x[f2]))){seen.add(x[f]);cnt[x[f]]=(cnt[x[f]]||0)+1;}}}
+      let vals=Object.keys(cnt);[...S[k]].forEach(v=>{if(!vals.includes(v))vals.push(v);});
+      if(k==="flex")vals.sort((a,b)=>a-b);else if(k==="curve")vals.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b));else vals.sort();
+      if(k==="curve"){vals=vals.filter(v=>(cnt[v]||0)>=2||S.curve.has(v));$("#m-curve").hidden=vals.length<=16||curveAll;if(!curveAll)vals=vals.slice(0,16).concat([...S.curve].filter(v=>!vals.slice(0,16).includes(v)));}
+      if(k==="flex")vals=vals.filter(v=>(cnt[v]||0)>=2||S.flex.has(v));
+      const box=$("#f-"+k);box.innerHTML="";
+      for(const v of vals){const b=document.createElement("button");b.type="button";b.className=k==="hand"?"pill":"szbtn";
+        b.textContent=k==="hand"?`${v} (${(cnt[v]||0).toLocaleString()})`:v;b.title=(cnt[v]||0)+" listings";
+        b.setAttribute("aria-pressed",S[k].has(v));b.onclick=()=>{S[k].has(v)?S[k].delete(v):S[k].add(v);S.shown=PAGE;draw();};box.appendChild(b);}
+    }
+    const n=list.filter(d=>match(d,["hand","flex","curve"])),w=n.filter(d=>d.st).length;
+    $("#n-stick").textContent=w.toLocaleString()+" of "+n.length.toLocaleString()+" sticks list a hand, flex or curve. Flex and curve names follow each brand (Sherwood PP92 is its P92).";
   }
   function drawGloveSizes(){
     const g=$("#g-gsz"),box=$("#f-gsz"),R=INCH[S.cat];
@@ -541,7 +600,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     checks("#f-cond","cond",CONDS);
     checks("#f-sub","sub");if(S.cat==="All")$("#g-sub").hidden=true;
     checks("#f-level","level",LEVELS);
-    drawSizes();drawPadSizes();drawGloveSizes();
+    drawSizes();drawPadSizes();drawGloveSizes();drawStick();
     checks("#f-line","line",null,8,"model lines");
     checks("#f-yr","yr",["2027","2026","2025","2024","2023","2022 and older"].filter(v=>deals.some(d=>d.yr===v)));
     checks("#f-brand","brand",null,8,"brands");checks("#f-play","play",["Ice","Roller"]);checks("#f-store","store");drawOffs();drawActive();
@@ -567,12 +626,13 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   $("#pmax").addEventListener("input",e=>{S.pmax=e.target.value;S.shown=PAGE;draw();});
   $("#onSale").onclick=()=>{S.onSale=!S.onSale;S.shown=PAGE;draw();};
   $("#favOnly").onclick=()=>{S.favOnly=!S.favOnly;S.shown=PAGE;draw();};
+  $("#m-curve").onclick=()=>{curveAll=true;draw();};
   $("#dropOnly").onclick=()=>{S.dropOnly=!S.dropOnly;S.shown=PAGE;draw();};
   $("#moreBtn").onclick=()=>{S.shown+=PAGE;draw();};
   $("#viewBtn").onclick=()=>{S.list=!S.list;try{localStorage.setItem("rinkView",S.list?"list":"grid");}catch(e){}draw();};
   $("#filtersBtn").onclick=()=>{const s=$("#side");const open=s.classList.toggle("closed")===false;$("#filtersBtn").setAttribute("aria-expanded",open);};
   $("#showResults").onclick=()=>{$("#side").classList.add("closed");$("#filtersBtn").setAttribute("aria-expanded","false");$("#filtersBtn").scrollIntoView({block:"start"});};
-  $("#clearAll").onclick=()=>{FACETS.forEach(f=>S[f].clear());S.ssz.clear();S.psz.clear();S.gsz.clear();Object.assign(S,{cat:"All",minOff:0,pmin:"",pmax:"",q:"",onSale:false,favOnly:false,dropOnly:false,shown:PAGE});$("#pmin").value=$("#pmax").value=$("#q").value="";qWords=[];draw();};
+  $("#clearAll").onclick=()=>{FACETS.forEach(f=>S[f].clear());S.ssz.clear();S.psz.clear();S.gsz.clear();S.hand.clear();S.flex.clear();S.curve.clear();Object.assign(S,{cat:"All",minOff:0,pmin:"",pmax:"",q:"",onSale:false,favOnly:false,dropOnly:false,shown:PAGE});$("#pmin").value=$("#pmax").value=$("#q").value="";qWords=[];draw();};
 
   let updatedAt=null,usedState="loading";
   function stamp(){
