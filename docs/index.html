@@ -189,6 +189,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
         <div class="pills">
           <button class="pill" id="onSale" aria-pressed="false" type="button">On sale only</button>
           <button class="pill" id="favOnly" aria-pressed="false" type="button">♥ Favorites</button>
+          <button class="pill" id="showOld" aria-pressed="false" type="button" hidden>Include old listings</button>
           <button class="pill" id="dropOnly" aria-pressed="false" type="button" hidden>↓ Price dropped</button>
         </div>
       </div>
@@ -253,10 +254,11 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   const CONDS=["New","Used","Refurbished","Pro stock"];
   const CONDLABEL={"Pro stock":"Pro stock / pro return"};
   const SUBLABEL={Goalie:"Goalie piece",Accessories:"Accessory type",Skates:"Skate type",Sticks:"Blade finish",Helmets:"Helmet style",Pants:"Pant type"};
-  const S={cat:"All",ssz:new Set(),psz:new Set(),gsz:new Set(),hand:new Set(),flex:new Set(),curve:new Set(),cond:new Set(),sub:new Set(),level:new Set(),line:new Set(),yr:new Set(),brand:new Set(),play:new Set(),store:new Set(),minOff:0,pmin:"",pmax:"",q:"",sort:"deal",onSale:false,favOnly:false,dropOnly:false,list:false,shown:PAGE,open:{}};
+  const S={cat:"All",ssz:new Set(),psz:new Set(),gsz:new Set(),hand:new Set(),flex:new Set(),curve:new Set(),cond:new Set(),sub:new Set(),level:new Set(),line:new Set(),yr:new Set(),brand:new Set(),play:new Set(),store:new Set(),minOff:0,pmin:"",pmax:"",q:"",sort:"deal",onSale:false,favOnly:false,dropOnly:false,showOld:false,list:false,shown:PAGE,open:{}};
   let deals=[],favs=new Set();
   // stores whose prices weren't refreshed with the rest (blocked or not scraped): store -> date string
-  const STALE={};let HIST=null;
+  const STALE={},STALE_DAYS={};let HIST=null;
+  const OLD_DAYS=14; // listings whose prices are older than this are hidden unless asked for
   const shortDate=iso=>new Date(iso).toLocaleDateString("en-US",{month:"short",day:"numeric"});
   try{favs=new Set(JSON.parse(localStorage.getItem("rinkFavs")||"[]"));}catch(e){}
   try{const v=localStorage.getItem("rinkView");if(v==="list")S.list=true;}catch(e){}
@@ -274,7 +276,9 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
       d.key=norm(d.name)+"|"+(d.cond==="New"?"N":"U");
       d._t=(d.name+" "+d.brand+" "+d.store+" "+(d.size||"")+" "+(d.cond||"")+" "+(d.line||"")).toLowerCase();
       d.saved=d.was?d.was-d.price:0;
-      let g=groups.get(d.key);if(!g){g=[];groups.set(d.key,g);}g.push(d);
+      // listings too old to trust stay out of the store comparisons unless old listings are shown
+      const gk=(STALE_DAYS[d.store]>OLD_DAYS&&!S.showOld)?"old|"+d.id:d.key;
+      let g=groups.get(gk);if(!g){g=[];groups.set(gk,g);}g.push(d);
     }
     for(const g of groups.values()){
       g.sort((a,b)=>a.price-b.price);
@@ -372,7 +376,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   }
   function unpack(p){
     const out=[];
-    for(const [st,t] of Object.entries(p.A||{})){if(Date.parse(p.u)-Date.parse(t)>36*3600e3)STALE[st]=shortDate(t);else delete STALE[st];}
+    for(const [st,t] of Object.entries(p.A||{})){if(Date.parse(p.u)-Date.parse(t)>36*3600e3){STALE[st]=shortDate(t);STALE_DAYS[st]=(Date.parse(p.u)-Date.parse(t))/864e5;}else{delete STALE[st];delete STALE_DAYS[st];}}
     for(const r of p.r){
       const s=p.S[r[5]],suf=r[8];
       const d={name:r[0],brand:p.B[r[1]],cat:p.C[r[2]],level:p.L[r[3]],play:r[4]?"Roller":"Ice",store:s,price:r[6],url:/^https?:/.test(suf)?suf:p.P[r[5]]+suf,cond:p.K[r[9]],line:p.M[r[11]],sub:p.U[r[12]],id:r[13]};
@@ -398,6 +402,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     if(S.onSale&&!d.off)return false;
     if(S.favOnly&&!favs.has(d.id))return false;
     if(S.dropOnly&&!d.drop)return false;
+    if(!S.showOld&&STALE_DAYS[d.store]>OLD_DAYS&&!sk.includes("store")&&!S.store.has(d.store))return false;
     const mn=parseFloat(S.pmin),mx=parseFloat(S.pmax);
     if(!isNaN(mn)&&d.price<mn)return false;
     if(!isNaN(mx)&&d.price>mx)return false;
@@ -467,6 +472,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     if(S.onSale)add("On sale",()=>{S.onSale=false;});
     if(S.favOnly)add("Favorites",()=>{S.favOnly=false;});
     if(S.dropOnly)add("Price dropped",()=>{S.dropOnly=false;});
+    if(S.showOld)add("Old listings shown",()=>{S.showOld=false;enrich();});
     if(S.q)add("“"+S.q+"”",()=>{S.q="";$("#q").value="";});
   }
 
@@ -605,6 +611,8 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     checks("#f-yr","yr",["2027","2026","2025","2024","2023","2022 and older"].filter(v=>deals.some(d=>d.yr===v)));
     checks("#f-brand","brand",null,8,"brands");checks("#f-play","play",["Ice","Roller"]);checks("#f-store","store");drawOffs();drawActive();
     $("#onSale").setAttribute("aria-pressed",S.onSale);$("#favOnly").setAttribute("aria-pressed",S.favOnly);$("#dropOnly").setAttribute("aria-pressed",S.dropOnly);$("#dropOnly").hidden=!deals.some(d=>d.drop)&&!S.dropOnly;
+    const nOld=deals.filter(d=>STALE_DAYS[d.store]>OLD_DAYS).length;$("#showOld").hidden=!nOld;$("#showOld").setAttribute("aria-pressed",S.showOld);
+    $("#showOld").textContent=`Include old listings (${nOld.toLocaleString()})`;$("#showOld").title="Stores whose prices couldn't be refreshed for over "+OLD_DAYS+" days; many of these items may be sold out";
     const list=deals.filter(d=>match(d));
     const sorts={deal:(a,b)=>(a.cond==="New"?0:1)-(b.cond==="New"?0:1)||b.score-a.score||a.price-b.price,gap:(a,b)=>b.gap-a.gap||a.price-b.price,off:(a,b)=>(b.off||0)-(a.off||0)||a.price-b.price,save:(a,b)=>b.saved-a.saved,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)};
     list.sort(sorts[S.sort]);
@@ -627,12 +635,13 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   $("#onSale").onclick=()=>{S.onSale=!S.onSale;S.shown=PAGE;draw();};
   $("#favOnly").onclick=()=>{S.favOnly=!S.favOnly;S.shown=PAGE;draw();};
   $("#m-curve").onclick=()=>{curveAll=true;draw();};
+  $("#showOld").onclick=()=>{S.showOld=!S.showOld;S.shown=PAGE;enrich();draw();};
   $("#dropOnly").onclick=()=>{S.dropOnly=!S.dropOnly;S.shown=PAGE;draw();};
   $("#moreBtn").onclick=()=>{S.shown+=PAGE;draw();};
   $("#viewBtn").onclick=()=>{S.list=!S.list;try{localStorage.setItem("rinkView",S.list?"list":"grid");}catch(e){}draw();};
   $("#filtersBtn").onclick=()=>{const s=$("#side");const open=s.classList.toggle("closed")===false;$("#filtersBtn").setAttribute("aria-expanded",open);};
   $("#showResults").onclick=()=>{$("#side").classList.add("closed");$("#filtersBtn").setAttribute("aria-expanded","false");$("#filtersBtn").scrollIntoView({block:"start"});};
-  $("#clearAll").onclick=()=>{FACETS.forEach(f=>S[f].clear());S.ssz.clear();S.psz.clear();S.gsz.clear();S.hand.clear();S.flex.clear();S.curve.clear();Object.assign(S,{cat:"All",minOff:0,pmin:"",pmax:"",q:"",onSale:false,favOnly:false,dropOnly:false,shown:PAGE});$("#pmin").value=$("#pmax").value=$("#q").value="";qWords=[];draw();};
+  $("#clearAll").onclick=()=>{FACETS.forEach(f=>S[f].clear());S.ssz.clear();S.psz.clear();S.gsz.clear();S.hand.clear();S.flex.clear();S.curve.clear();Object.assign(S,{cat:"All",minOff:0,pmin:"",pmax:"",q:"",onSale:false,favOnly:false,dropOnly:false,showOld:false,shown:PAGE});$("#pmin").value=$("#pmax").value=$("#q").value="";qWords=[];enrich();draw();};
 
   let updatedAt=null,usedState="loading";
   function stamp(){
