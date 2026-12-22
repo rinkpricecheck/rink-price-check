@@ -3,7 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rink Price Check</title>
+<title>Rink Price Check: compare hockey gear prices across US stores</title>
+<meta name="description" content="Compare prices on hockey skates, sticks, gloves, protective and goalie gear from more than 15 US stores. New, used and pro stock, updated about every 8 hours.">
+<link rel="canonical" href="https://rinkpricecheck.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rink Price Check">
+<meta property="og:title" content="Rink Price Check: same hockey gear, different price">
+<meta property="og:description" content="See which store has the skates, stick or pads you want for the least money.">
+<meta property="og:url" content="https://rinkpricecheck.com/">
+<meta property="og:image" content="https://rinkpricecheck.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
@@ -240,7 +250,7 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
   </div>
 </main>
 
-<footer class="gut"><div class="inner">Prices come from each store's pages and can change at any time. Sizes and colors vary by listing, so check availability and the final price on the store's site. Rink Price Check is independent: no store or brand runs it. Some store links may earn us a commission at no cost to you (<a href="about.html#disclosure">affiliate disclosure</a>).<br><a href="about.html">About</a> · <a href="about.html#contact">Contact</a> · <a href="privacy.html">Privacy</a></div></footer>
+<footer class="gut"><div class="inner">Prices come from each store's pages and can change at any time. Sizes and colors vary by listing, so check availability and the final price on the store's site. Rink Price Check is independent: no store or brand runs it. Some store links may earn us a commission at no cost to you (<a href="about.html#disclosure">affiliate disclosure</a>).<br>Compare new gear by model: <a href="/skates/">Skates</a> · <a href="/sticks/">Sticks</a> · <a href="/gloves/">Gloves</a> · <a href="/helmets/">Helmets</a> · <a href="/pants/">Pants</a> · <a href="/shoulder-pads/">Shoulder pads</a> · <a href="/elbow-pads/">Elbow pads</a> · <a href="/shin-guards/">Shin guards</a> · <a href="/goalie/">Goalie</a> · <a href="/bags/">Bags</a> · <a href="/accessories/">Accessories</a><br><a href="about.html">About</a> · <a href="about.html#contact">Contact</a> · <a href="privacy.html">Privacy</a></div></footer>
 
 <script>
 (function(){
@@ -410,6 +420,14 @@ footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);paddi
     return true;
   }
   let qWords=[];
+  // links from the category and model pages arrive with their filters: /?cat=Skates&brand=Bauer&cond=New
+  (function(){
+    const p=new URLSearchParams(location.search);
+    const c=CATS.find(x=>x.toLowerCase()===(p.get("cat")||"").toLowerCase());if(c)S.cat=c;
+    for(const f of FACETS){const v=p.get(f);if(v)S[f].add(v);}
+    const q=(p.get("q")||"").trim().slice(0,120);
+    if(q){S.q=q;qWords=q.toLowerCase().split(/\s+/);$("#q").value=q;}
+  })();
 
   function drawTabs(){
     const t=$("#tabs");t.innerHTML="";
