@@ -4,7 +4,7 @@ A hockey equipment price comparison site. It lists new, used and pro-stock gear 
 
 - **Site:** `docs/index.html`, published with GitHub Pages.
 - **Data:** `scraper/run.py` collects every store's listings and writes `deals.json`, `used-pias.json` (Play It Again Sports) and `status.json`.
-- **Schedule:** `.github/workflows/refresh.yml` runs every 8 hours, and also on demand from **Actions → Refresh prices → Run workflow**.
+- **Schedule:** `.github/workflows/refresh.yml` runs twice a day, and also on demand from **Actions → Refresh prices → Run workflow**.
 
 ## Store coverage
 
