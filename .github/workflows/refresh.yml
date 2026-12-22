@@ -2,7 +2,7 @@ name: Refresh prices
 
 on:
   schedule:
-    - cron: "17 */8 * * *"   # every 8 hours (UTC); GitHub may start it a little late
+    - cron: "17 9,21 * * *"   # twice a day: 9:17 and 21:17 UTC, about 4 AM and 4 PM Eastern; GitHub may start it late
   workflow_dispatch:         # "Run workflow" button for a manual refresh
   push:
     branches: [main]
