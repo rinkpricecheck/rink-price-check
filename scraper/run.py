@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(__file__))
 import classify as C
+import pages as Pg
 import years as Yr
 import stores as S
 
@@ -301,7 +302,9 @@ def main():
             continue
         status.setdefault(n, {"fresh": False, "count": len(items), "note": "carried over (no scraper)"})
         for d in items:
-            d.pop("_done", None); out.append(d)
+            d.pop("_done", None)
+            d["brand"] = C.brand(d["name"]); d["line"] = d.get("line") or C.line(d["name"])
+            out.append(d)
     Yr.assign(out)
     now = datetime.datetime.now(datetime.timezone.utc)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -322,6 +325,10 @@ def main():
     s = json.dumps(hist, separators=(",", ":"))
     open(os.path.join(a.out, HISTORY), "w").write(s)
     log.info("wrote %s: %d listings, %d KB", HISTORY, len(hist["h"]), len(s) // 1024)
+    try:
+        Pg.build(a.out, main_items, asof, stamp, hist["h"], load_json(a.prev, "pages.json") if a.prev.startswith("http") else None)
+    except Exception:
+        log.exception("search pages failed; prices are still published")
     for n in status:
         status[n]["asOf"] = asof.get(n, "")
     json.dump({"updatedAt": stamp, "stores": status}, open(os.path.join(a.out, "status.json"), "w"), indent=1)
