@@ -1,22 +1,7 @@
 """Brand / category / line / sub-type rules shared by every store."""
 import re
 
-BRANDS = ["Shock Doctor", "Tovi", "Daoust", "Marsblade", "HockeyShot", "Labeda", "Volt", "Brian's", "Brians",
-          "Pro Blackout", "CCM", "Bauer", "True", "TRUE", "Warrior", "Sherwood", "Vaughn", "Graf", "Easton",
-          "Reebok", "Mission", "Alkali", "Tour", "TPS", "TronX", "Tackla", "Winnwell", "Mylec", "STX",
-          "Franklin", "A&R", "Pure Hockey", "Jackson", "Fischer", "Sportmask", "Howies", "Elite"]
-BRAND_FIX = {"TRUE": "True", "Brians": "Brian's", "SportMask": "Sportmask", "BAUER": "Bauer"}
-
-
-def brand(n):
-    best = None
-    for b in BRANDS:
-        m = re.search(r"(?<![A-Za-z])" + re.escape(b) + r"(?![A-Za-z])", n)
-        if m and (best is None or m.start() < best[0]):
-            best = (m.start(), b)
-    b = best[1] if best else (n.split() or [""])[0]
-    b = BRAND_FIX.get(b, b)
-    return b[:1].upper() + b[1:] if b.islower() else b
+from brands import brand, line as brand_line
 
 
 def cat(n):
@@ -63,7 +48,7 @@ def line(n):
     for p, v in LINES:
         if re.search(p, n):
             return v
-    return ""
+    return brand_line(n, brand(n))
 
 
 def sub(name, c, play):
